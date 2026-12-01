@@ -1,0 +1,48 @@
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  writeFileSync,
+} from "node:fs";
+import { resolve } from "node:path";
+import { execFileSync } from "node:child_process";
+
+const sourceRoot = resolve("node_modules/@mediapipe/tasks-vision");
+const tasksRoot = resolve("vendor/mediapipe-tasks");
+const wasmRoot = resolve(tasksRoot, "wasm");
+const modelPath = resolve(tasksRoot, "hand_landmarker.task");
+const modelUrl =
+  "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+
+mkdirSync(wasmRoot, { recursive: true });
+
+const files = [
+  ["vision_bundle.js", resolve(tasksRoot, "vision_bundle.js")],
+  ["wasm/vision_wasm_internal.js", resolve(wasmRoot, "vision_wasm_internal.js")],
+  ["wasm/vision_wasm_internal.wasm", resolve(wasmRoot, "vision_wasm_internal.wasm")],
+];
+
+for (const [source, destination] of files) {
+  copyFileSync(resolve(sourceRoot, source), destination);
+}
+
+if (!existsSync(modelPath)) {
+  try {
+    const response = await fetch(modelUrl);
+    if (!response.ok) throw new Error(`${response.status} ${response.statusText}`);
+    writeFileSync(modelPath, Buffer.from(await response.arrayBuffer()));
+  } catch (error) {
+    console.warn(`Could not download the local MediaPipe model: ${error.message}`);
+    console.warn("GitHub Pages and localhost modes will still work.");
+  }
+}
+
+if (existsSync(modelPath)) {
+  execFileSync(
+    process.execPath,
+    [resolve("scripts/build-mediapipe-tasks-assets.mjs")],
+    { stdio: "inherit" }
+  );
+}
+
+console.log("MediaPipe runtime assets are ready.");

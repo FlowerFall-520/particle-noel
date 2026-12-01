@@ -1,0 +1,25 @@
+{
+  "name": "particle-christmas-tree",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A hand-interactive particle Christmas tree built with WebGL.",
+  "scripts": {
+    "postinstall": "node scripts/prepare-assets.mjs",
+    "start": "node server.mjs",
+    "test": "node --test tests/core.test.cjs",
+    "test:browser": "node tests/browser-smoke.mjs",
+    "test:camera": "node tests/camera-smoke.mjs",
+    "test:file": "node tests/file-camera-smoke.mjs",
+    "test:all": "npm test && npm run test:file && npm run test:browser && npm run test:camera"
+  },
+  "dependencies": {
+    "@mediapipe/tasks-vision": "^1.2.3",
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.65.1"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

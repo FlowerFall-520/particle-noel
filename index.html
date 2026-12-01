@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#05070c" />
+    <meta
+      name="description"
+      content="由粒子构成的交互式圣诞树，支持手势、鼠标与触控。"
+    />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E" />
+    <title>Particle Noël · 粒子圣诞树</title>
+    <link rel="stylesheet" href="./src/styles.css" />
+  </head>
+  <body>
+    <main id="experience" aria-label="交互式粒子圣诞树">
+      <div id="stage" aria-hidden="true"></div>
+      <div class="atmosphere" aria-hidden="true"></div>
+      <div class="grain" aria-hidden="true"></div>
+
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Particle Noël 首页">
+          <span class="brand-mark">✦</span>
+          <span>
+            <strong>PARTICLE NOËL</strong>
+            <small>THE LIGHT OF WINTER</small>
+          </span>
+        </a>
+
+        <section class="camera-panel" aria-label="手势控制">
+          <div class="camera-title">
+            <span class="eyebrow">HAND MOTION</span>
+            <button
+              id="cameraToggle"
+              class="camera-toggle"
+              type="button"
+              role="switch"
+              aria-checked="false"
+              aria-label="开启摄像头手势"
+            >
+              <span class="switch-track"><span class="switch-knob"></span></span>
+              <span id="cameraToggleText">开启手势</span>
+            </button>
+          </div>
+          <div class="camera-meta">
+            <span id="cameraStatusDot" class="status-dot"></span>
+            <span id="cameraStatus">摄像头关闭 · 自动演示中</span>
+          </div>
+          <p class="camera-consent">仅在点击后请求浏览器授权，由操作者决定是否允许。</p>
+        </section>
+      </header>
+
+      <section class="hero-copy" aria-label="场景介绍">
+        <p class="eyebrow">A LIVING CONSTELLATION</p>
+        <h1>Merry<br /><em>Christmas</em></h1>
+        <p class="hero-note">
+          每一束光，都由粒子构成。<br />
+          将手掌交给镜头，让冬夜为你加速。
+        </p>
+      </section>
+
+      <aside id="cameraDock" class="camera-dock" aria-live="polite" hidden>
+        <div class="dock-head">
+          <div>
+            <span class="eyebrow">GESTURE VISION</span>
+            <strong id="dockTitle">等待摄像头授权</strong>
+          </div>
+          <button id="dockClose" class="icon-button" type="button" aria-label="收起摄像头面板">×</button>
+        </div>
+
+        <div class="video-shell">
+          <video id="cameraVideo" playsinline muted></video>
+          <canvas id="handCanvas" width="480" height="300"></canvas>
+          <div class="video-scan" aria-hidden="true"></div>
+          <div class="video-corners" aria-hidden="true"></div>
+          <div id="videoPlaceholder" class="video-placeholder">
+            <span class="palm-icon">✋</span>
+            <span>点击右上角开关开始</span>
+          </div>
+        </div>
+
+        <label class="camera-device-row">
+          <span>输入摄像头</span>
+          <select id="cameraSelect" aria-label="选择摄像头">
+            <option value="">自动选择真实摄像头</option>
+          </select>
+        </label>
+
+        <div class="dock-state">
+          <div class="gesture-readout">
+            <span id="gesturePhase">等待手势</span>
+            <div class="speed-meter" aria-hidden="true">
+              <i id="speedBar"></i>
+            </div>
+          </div>
+          <span id="cameraStateText" class="state-text">摄像头未启用</span>
+        </div>
+
+        <div id="cameraError" class="camera-error" hidden>
+          <strong id="cameraErrorTitle">摄像头未开启</strong>
+          <p id="cameraErrorText"></p>
+          <div class="dock-actions">
+            <button id="retryCamera" class="small-button primary" type="button">重新检查权限</button>
+            <button id="settingsHelp" class="small-button" type="button">查看设置方法</button>
+          </div>
+        </div>
+
+        <div class="dock-foot">
+          <span>本地识别 · 画面不会上传</span>
+          <label class="upload-button">
+            导入手势视频
+            <input id="videoUpload" type="file" accept="video/*" />
+          </label>
+        </div>
+      </aside>
+
+      <div id="gestureHud" class="gesture-hud" aria-live="polite">
+        <span class="gesture-orbit" aria-hidden="true">
+          <i></i><i></i><i></i>
+        </span>
+        <span>
+          <small id="gestureHudLabel">AUTO ROTATION</small>
+          <strong id="gestureHudValue">舒适匀速</strong>
+        </span>
+      </div>
+
+      <div class="bottom-ui">
+        <div class="interaction-guide">
+          <span><kbd>中键</kbd> 拖拽旋转</span>
+          <span><i class="guide-dot"></i> 滚轮缩放</span>
+          <span><kbd>空格</kbd> 展开 / 收拢星尘</span>
+        </div>
+        <button id="burstButton" class="burst-button" type="button">
+          <span id="burstIcon">✦</span>
+          <span id="burstLabel">张开手掌</span>
+        </button>
+      </div>
+
+      <div id="toast" class="toast" role="status">
+        <span id="toastIcon">✦</span>
+        <span id="toastText">点击右上角开关，由你决定是否允许摄像头</span>
+      </div>
+
+      <div id="intro" class="intro" aria-hidden="true">
+        <div class="intro-star">✦</div>
+        <p>GATHERING STARDUST</p>
+        <span><i></i></span>
+      </div>
+
+      <noscript>这棵粒子圣诞树需要启用 JavaScript。</noscript>
+    </main>
+
+    <script src="./vendor/three/three.min.js"></script>
+    <script src="./vendor/three-addons/CopyShader.js"></script>
+    <script src="./vendor/three-addons/LuminosityHighPassShader.js"></script>
+    <script src="./vendor/three-addons/EffectComposer.js"></script>
+    <script src="./vendor/three-addons/RenderPass.js"></script>
+    <script src="./vendor/three-addons/ShaderPass.js"></script>
+    <script src="./vendor/three-addons/UnrealBloomPass.js"></script>
+    <script src="./vendor/three-addons/OrbitControls.js"></script>
+    <script src="./vendor/mediapipe-tasks/vision_bundle.js"></script>
+    <script src="./src/core.js"></script>
+    <script src="./src/scene.js"></script>
+    <script src="./src/app.js"></script>
+  </body>
+</html>
