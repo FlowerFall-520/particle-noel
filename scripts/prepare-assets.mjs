@@ -10,23 +10,32 @@ import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 
 const sourceRoot = resolve("node_modules/@mediapipe/tasks-vision");
-const tasksRoot = resolve("vendor/mediapipe-tasks");
-const wasmRoot = resolve(tasksRoot, "wasm");
-const modelPath = resolve(tasksRoot, "hand_landmarker.task");
+const modelRoot = resolve("vendor/mediapipe-tasks");
+const workerRoot = resolve("vendor/mediapipe-tasks-0.10.3");
+const workerWasmRoot = resolve(workerRoot, "wasm");
+const modelPath = resolve(modelRoot, "hand_landmarker.task");
 const modelUrl =
   "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
 
-mkdirSync(wasmRoot, { recursive: true });
+mkdirSync(modelRoot, { recursive: true });
+mkdirSync(workerWasmRoot, { recursive: true });
 
-const files = [
-  ["vision_bundle.js", resolve(tasksRoot, "vision_bundle.js")],
-  ["wasm/vision_wasm_internal.js", resolve(wasmRoot, "vision_wasm_internal.js")],
-  ["wasm/vision_wasm_internal.wasm", resolve(wasmRoot, "vision_wasm_internal.wasm")],
+const workerFiles = [
+  ["vision_bundle.cjs", resolve(workerRoot, "vision_bundle_cjs.js")],
+  ["wasm/vision_wasm_internal.js", resolve(workerWasmRoot, "vision_wasm_internal.js")],
+  ["wasm/vision_wasm_internal.wasm", resolve(workerWasmRoot, "vision_wasm_internal.wasm")],
 ];
 
-for (const [source, destination] of files) {
+for (const [source, destination] of workerFiles) {
   copyFileSync(resolve(sourceRoot, source), destination);
 }
+
+writeFileSync(
+  resolve(workerWasmRoot, "vision_wasm_internal.wasm.gz"),
+  gzipSync(readFileSync(resolve(workerWasmRoot, "vision_wasm_internal.wasm")), {
+    level: 9,
+  })
+);
 
 if (!existsSync(modelPath)) {
   try {
@@ -41,14 +50,8 @@ if (!existsSync(modelPath)) {
 
 if (existsSync(modelPath)) {
   writeFileSync(
-    resolve(tasksRoot, "hand_landmarker.task.gz"),
+    resolve(modelRoot, "hand_landmarker.task.gz"),
     gzipSync(readFileSync(modelPath), { level: 9 })
-  );
-  writeFileSync(
-    resolve(wasmRoot, "vision_wasm_internal.wasm.gz"),
-    gzipSync(readFileSync(resolve(wasmRoot, "vision_wasm_internal.wasm")), {
-      level: 9,
-    })
   );
   execFileSync(
     process.execPath,
@@ -58,4 +61,3 @@ if (existsSync(modelPath)) {
 }
 
 console.log("MediaPipe runtime assets are ready.");
-
