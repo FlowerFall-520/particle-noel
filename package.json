@@ -10,6 +10,7 @@
     "test:browser": "node tests/browser-smoke.mjs",
     "test:camera": "node tests/camera-smoke.mjs",
     "test:file": "node tests/file-camera-smoke.mjs",
+    "test:loading": "node tests/detector-loading-smoke.mjs",
     "test:all": "npm test && npm run test:file && npm run test:browser && npm run test:camera"
   },
   "dependencies": {
@@ -23,3 +24,4 @@
     "node": ">=18"
   }
 }
+
