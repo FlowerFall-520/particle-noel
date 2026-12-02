@@ -377,6 +377,9 @@
         setGesturePhase("手掌已识别 · 照片公转已展开");
       } else if (event.type === "collapse") {
         setGesturePhase("握拳保持 · 照片返回礼物");
+      } else if (state.spreadActive && event.pose && !event.pose.isPinching) {
+        scene.hoverPhotoAtHand(event.pose.palm.x, event.pose.palm.y);
+        setGesturePhase("手掌方向 · 准星高亮小卡");
       } else if (event.pose?.stableOpen) {
         setGesturePhase(
           state.spreadActive
@@ -467,16 +470,13 @@
   }
 
   function workerModelConfig() {
-    const usePublicCdn =
-      location.protocol === "https:" &&
-      !["localhost", "127.0.0.1"].includes(location.hostname);
+    const assetBase = new URL("./vendor/mediapipe-tasks/", document.baseURI).href;
     return {
-      wasmBase: usePublicCdn
-        ? "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm"
-        : new URL("./vendor/mediapipe-tasks/wasm/", document.baseURI).href,
-      modelPath: usePublicCdn
-        ? "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
-        : new URL("./vendor/mediapipe-tasks/hand_landmarker.task", document.baseURI).href,
+      wasmBase: new URL("./wasm/", assetBase).href,
+      wasmLoaderPath: new URL("./wasm/vision_wasm_internal.js", assetBase).href,
+      wasmGzip: new URL("./wasm/vision_wasm_internal.wasm.gz", assetBase).href,
+      modelGzip: new URL("./hand_landmarker.task.gz", assetBase).href,
+      modelPath: new URL("./hand_landmarker.task", assetBase).href,
     };
   }
 
@@ -560,6 +560,9 @@
       worker.postMessage({
         type: "init",
         wasmBase: config.wasmBase,
+        wasmLoaderPath: config.wasmLoaderPath,
+        wasmGzip: config.wasmGzip,
+        modelGzip: config.modelGzip,
         modelPath: config.modelPath,
         delegate,
       });
@@ -1116,19 +1119,23 @@
     });
 
     elements.photoUpload.addEventListener("change", async (event) => {
-      const file = event.target.files?.[0];
+      const files = Array.from(event.target.files || []);
       event.target.value = "";
-      if (!file) return;
+      if (!files.length) return;
 
       if (!state.spreadActive) setSpreadActive(true, "button");
       setGesturePhase("正在制作自定义照片卡");
-      const loaded = await scene.setCustomPhoto(file);
-      if (loaded) {
-        setGesturePhase("自定义照片已挂入公转队列");
-        showToast("自定义照片已保存在当前页面，不会上传", "◧", 3600);
+      const loaded = await scene.setCustomPhotos(files);
+      if (loaded > 0) {
+        setGesturePhase(`${loaded} 张自定义照片已挂入公转队列`);
+        showToast(
+          `${loaded} 张照片已保存在当前页面，不会上传`,
+          "◧",
+          3600
+        );
       } else {
         setGesturePhase("照片读取失败");
-        showToast("这张图片无法读取，请换一张 PNG/JPG。", "!", 3600);
+        showToast("图片无法读取，请换一组 PNG/JPG。", "!", 3600);
       }
     });
 
@@ -1184,6 +1191,16 @@
     );
   }, 1500);
 
+  if (canUseHandWorker()) {
+    setTimeout(() => {
+      if (!state.hands && !state.workerReadyPromise) {
+        ensureHands().catch((error) => {
+          console.warn("Gesture model preload failed:", error.message);
+        });
+      }
+    }, 1800);
+  }
+
   function getDebugState() {
     const track = state.stream?.getVideoTracks?.()[0] || null;
     return {
@@ -1216,6 +1233,7 @@
       spreadValue: scene.spread,
       selectedPhoto: scene.selectedPhoto?.userData.index ?? null,
       customPhotoLoaded: scene.customPhotoLoaded,
+      customPhotoCount: scene.customPhotoCount,
       photoCardCount: scene.photoCards.length,
       handSteer: { ...scene.handSteer.current },
     };
@@ -1233,6 +1251,9 @@
     getDebugState,
   };
 })();
+
+
+
 
 
 
