@@ -9,6 +9,10 @@
   const PINE = 0x1e6a54;
 
   const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
+  const smoothstep = (edge0, edge1, value) => {
+    const x = clamp((value - edge0) / (edge1 - edge0), 0, 1);
+    return x * x * (3 - 2 * x);
+  };
   const random = (min, max) => min + Math.random() * (max - min);
   const choose = (values) => values[(Math.random() * values.length) | 0];
 
@@ -132,6 +136,187 @@
     return texture;
   }
 
+  const GIFT_COUNT = { desktop: 16, mobile: 12 };
+  const CARD_PALETTES = [
+    ["#17263a", "#7a2638", "#d9aa55"],
+    ["#1d3535", "#2f6d5a", "#e5c27a"],
+    ["#2e1c31", "#8d344d", "#f0bd64"],
+    ["#172b45", "#445f86", "#efce8a"],
+  ];
+
+  function roundedRect(context, x, y, width, height, radius) {
+    const r = Math.min(radius, width / 2, height / 2);
+    context.beginPath();
+    context.moveTo(x + r, y);
+    context.arcTo(x + width, y, x + width, y + height, r);
+    context.arcTo(x + width, y + height, x, y + height, r);
+    context.arcTo(x, y + height, x, y, r);
+    context.arcTo(x, y, x + width, y, r);
+    context.closePath();
+  }
+
+  function drawImageCover(context, image, x, y, width, height) {
+    const sourceRatio = image.naturalWidth / image.naturalHeight;
+    const targetRatio = width / height;
+    let sourceWidth = image.naturalWidth;
+    let sourceHeight = image.naturalHeight;
+    let sourceX = 0;
+    let sourceY = 0;
+
+    if (sourceRatio > targetRatio) {
+      sourceWidth = image.naturalHeight * targetRatio;
+      sourceX = (image.naturalWidth - sourceWidth) / 2;
+    } else {
+      sourceHeight = image.naturalWidth / targetRatio;
+      sourceY = (image.naturalHeight - sourceHeight) / 2;
+    }
+
+    context.drawImage(
+      image,
+      sourceX,
+      sourceY,
+      sourceWidth,
+      sourceHeight,
+      x,
+      y,
+      width,
+      height
+    );
+  }
+
+  function createPhotoCardTexture(index, image = null) {
+    const canvas = document.createElement("canvas");
+    canvas.width = 512;
+    canvas.height = 384;
+    const context = canvas.getContext("2d");
+    const palette = CARD_PALETTES[index % CARD_PALETTES.length];
+
+    const mat = context.createLinearGradient(0, 0, 512, 384);
+    mat.addColorStop(0, palette[0]);
+    mat.addColorStop(0.58, palette[1]);
+    mat.addColorStop(1, "#090c13");
+    context.fillStyle = mat;
+    roundedRect(context, 0, 0, 512, 384, 24);
+    context.fill();
+
+    context.strokeStyle = "rgba(255, 225, 153, .9)";
+    context.lineWidth = 8;
+    roundedRect(context, 8, 8, 496, 368, 19);
+    context.stroke();
+
+    const photoRect = { x: 34, y: 34, width: 444, height: 276 };
+    roundedRect(context, photoRect.x, photoRect.y, photoRect.width, photoRect.height, 10);
+    context.save();
+    context.clip();
+
+    if (image) {
+      drawImageCover(
+        context,
+        image,
+        photoRect.x,
+        photoRect.y,
+        photoRect.width,
+        photoRect.height
+      );
+      const wash = context.createLinearGradient(
+        photoRect.x,
+        photoRect.y,
+        photoRect.x,
+        photoRect.y + photoRect.height
+      );
+      wash.addColorStop(0, "rgba(7, 10, 17, .05)");
+      wash.addColorStop(1, "rgba(7, 10, 17, .28)");
+      context.fillStyle = wash;
+      context.fillRect(
+        photoRect.x,
+        photoRect.y,
+        photoRect.width,
+        photoRect.height
+      );
+    } else {
+      const sky = context.createLinearGradient(
+        photoRect.x,
+        photoRect.y,
+        photoRect.x,
+        photoRect.y + photoRect.height
+      );
+      sky.addColorStop(0, palette[0]);
+      sky.addColorStop(0.62, palette[1]);
+      sky.addColorStop(1, "#0a1019");
+      context.fillStyle = sky;
+      context.fillRect(
+        photoRect.x,
+        photoRect.y,
+        photoRect.width,
+        photoRect.height
+      );
+
+      const glow = context.createRadialGradient(330, 118, 4, 330, 118, 130);
+      glow.addColorStop(0, "rgba(255, 232, 166, .95)");
+      glow.addColorStop(0.2, "rgba(255, 190, 80, .42)");
+      glow.addColorStop(1, "rgba(255, 170, 50, 0)");
+      context.fillStyle = glow;
+      context.fillRect(photoRect.x, photoRect.y, photoRect.width, photoRect.height);
+
+      context.fillStyle = "rgba(255, 248, 220, .8)";
+      for (let i = 0; i < 46; i += 1) {
+        const x = photoRect.x + ((i * 83 + index * 37) % photoRect.width);
+        const y = photoRect.y + ((i * 47 + index * 53) % photoRect.height);
+        const size = i % 7 === 0 ? 3 : 1.5;
+        context.beginPath();
+        context.arc(x, y, size, 0, TAU);
+        context.fill();
+      }
+
+      context.fillStyle = "rgba(12, 23, 36, .78)";
+      context.beginPath();
+      context.moveTo(photoRect.x, photoRect.y + 250);
+      context.lineTo(photoRect.x + 120, photoRect.y + 132);
+      context.lineTo(photoRect.x + 210, photoRect.y + 218);
+      context.lineTo(photoRect.x + 318, photoRect.y + 102);
+      context.lineTo(photoRect.x + photoRect.width, photoRect.y + 228);
+      context.lineTo(photoRect.x + photoRect.width, photoRect.y + photoRect.height);
+      context.lineTo(photoRect.x, photoRect.y + photoRect.height);
+      context.closePath();
+      context.fill();
+
+      context.strokeStyle = "rgba(255, 229, 161, .66)";
+      context.lineWidth = 2;
+      context.beginPath();
+      context.arc(photoRect.x + 96, photoRect.y + 86, 27, 0, TAU);
+      context.stroke();
+      for (let ray = 0; ray < 8; ray += 1) {
+        const angle = (ray / 8) * TAU;
+        context.beginPath();
+        context.moveTo(
+          photoRect.x + 96 + Math.cos(angle) * 34,
+          photoRect.y + 86 + Math.sin(angle) * 34
+        );
+        context.lineTo(
+          photoRect.x + 96 + Math.cos(angle) * 47,
+          photoRect.y + 86 + Math.sin(angle) * 47
+        );
+        context.stroke();
+      }
+    }
+    context.restore();
+
+    context.fillStyle = "#fff2cd";
+    context.font = "600 18px Georgia, serif";
+    context.textAlign = "left";
+    context.fillText(image ? "MY WINTER MEMORY" : `WINTER MEMORY ${String(index + 1).padStart(2, "0")}`, 38, 350);
+
+    context.fillStyle = "rgba(255, 232, 174, .72)";
+    context.font = "11px sans-serif";
+    context.textAlign = "right";
+    context.fillText(image ? "LOCAL PHOTO" : "PARTICLE NOËL", 474, 350);
+
+    const texture = new THREE.CanvasTexture(canvas);
+    texture.encoding = THREE.sRGBEncoding;
+    texture.anisotropy = 4;
+    return texture;
+  }
+
   class ParticleTreeScene {
     constructor(container, options = {}) {
       if (!window.THREE) {
@@ -151,6 +336,22 @@
       this.spreadVelocity = 0;
       this.time = 0;
       this.quality = options.quality || (this.isMobile ? "mobile" : "desktop");
+      this.giftCount = this.isMobile ? GIFT_COUNT.mobile : GIFT_COUNT.desktop;
+      this.photoCards = [];
+      this.selectedPhoto = null;
+      this.customPhotoLoaded = false;
+      this.handSteer = {
+        target: { x: 0, y: 0, angle: 0, speed: 0 },
+        current: { x: 0, y: 0, angle: 0, speed: 0 },
+        yaw: 0,
+        tilt: 0,
+      };
+      this.raycaster = new THREE.Raycaster();
+      this.rayPoint = new THREE.Vector2();
+      this.cameraDirection = new THREE.Vector3();
+      this.cameraRight = new THREE.Vector3();
+      this.cameraUp = new THREE.Vector3();
+      this.cardTarget = new THREE.Vector3();
 
       this.sharedUniforms = {
         time: { value: 0 },
@@ -294,6 +495,7 @@
         uBurst: this.sharedUniforms.burst,
         uHand: this.sharedUniforms.hand,
         uPixelRatio: this.sharedUniforms.pixelRatio,
+        uOpacity: { value: 1 },
       };
 
       return new THREE.ShaderMaterial({
@@ -338,6 +540,7 @@
           }
         `,
         fragmentShader: `
+          uniform float uOpacity;
           varying vec3 vColor;
           varying float vTwinkle;
           varying float vDepth;
@@ -350,7 +553,7 @@
             float core = exp(-distanceToCenter * distanceToCenter * 36.0);
             float halo = pow(max(0.0, 1.0 - distanceToCenter * 2.0), 2.8);
             float fogFade = 1.0 - vDepth * 0.46;
-            float alpha = (core * 0.72 + halo * 0.24) * vTwinkle * fogFade;
+            float alpha = (core * 0.72 + halo * 0.24) * vTwinkle * fogFade * uOpacity;
             vec3 light = vColor * (0.78 + core * 1.05);
             gl_FragColor = vec4(light, alpha);
           }
@@ -461,6 +664,8 @@
       this.buildTrunkAndGround();
       this.buildSpiralLights();
       this.buildOrnaments();
+      this.buildGiftOrnaments();
+      this.buildPhotoCards();
       this.buildOrbitRibbons();
       this.buildTopStar();
       this.buildSnow();
@@ -770,6 +975,106 @@
       }
     }
 
+    buildGiftOrnaments() {
+      const parts = [];
+      const bodyColors = [0xa92c3b, 0x276b58, 0xd09a43, 0x7b2948];
+
+      for (let i = 0; i < this.giftCount; i += 1) {
+        const t = 0.16 + Math.pow((i + 1) / (this.giftCount + 1), 0.88) * 0.68;
+        const y = 1.3 + t * 17.1;
+        const angle = i * 2.399963 + Math.sin(i * 1.9) * 0.24;
+        const radius = (1 - t) * 8.15 + 0.48;
+        const normal = new THREE.Vector3(Math.cos(angle), 0, Math.sin(angle));
+        const tangent = new THREE.Vector3(-Math.sin(angle), 0, Math.cos(angle));
+        const up = new THREE.Vector3(0, 1, 0);
+        const center = normal.clone().multiplyScalar(radius);
+        center.y = y;
+        const bodyColor = bodyColors[i % bodyColors.length];
+        const pointCount = this.isMobile ? 46 : 74;
+        const width = random(0.72, 1.04);
+        const height = random(0.58, 0.82);
+        const depth = random(0.55, 0.78);
+
+        for (let point = 0; point < pointCount; point += 1) {
+          let localX = random(-width / 2, width / 2);
+          let localY = random(-height / 2, height / 2);
+          let localZ = random(-depth / 2, depth / 2);
+          const face = (Math.random() * 6) | 0;
+
+          if (face === 0) localY = height / 2;
+          if (face === 1) localY = -height / 2;
+          if (face === 2) localX = width / 2;
+          if (face === 3) localX = -width / 2;
+          if (face === 4) localZ = depth / 2;
+          if (face === 5) localZ = -depth / 2;
+
+          const ribbon =
+            Math.abs(localX) < 0.085 ||
+            Math.abs(localY) < 0.07 ||
+            (localY > height * 0.38 && Math.abs(localZ) < 0.11);
+          const world = center
+            .clone()
+            .addScaledVector(tangent, localX)
+            .addScaledVector(up, localY)
+            .addScaledVector(normal, localZ);
+
+          parts.push({
+            x: world.x,
+            y: world.y,
+            z: world.z,
+            color: colorValue(
+              ribbon ? GOLD_HOT : choose([bodyColor, bodyColor, 0x163c34]),
+              random(0.42, ribbon ? 1.2 : 0.92)
+            ),
+            size: random(0.62, ribbon ? 2.0 : 1.55),
+            seed: random(0, TAU),
+          });
+        }
+      }
+
+      this.giftPoints = this.addParticleCloud(
+        parts,
+        this.particleMaterial("ornament"),
+        this.treeGroup
+      );
+      this.giftPoints.material.transparent = true;
+    }
+
+    buildPhotoCards() {
+      this.photoCardGroup = new THREE.Group();
+      this.photoCardGroup.visible = false;
+      this.scene.add(this.photoCardGroup);
+
+      const geometry = new THREE.PlaneGeometry(2.55, 1.91);
+      for (let i = 0; i < this.giftCount; i += 1) {
+        const texture = createPhotoCardTexture(i);
+        const material = new THREE.MeshBasicMaterial({
+          map: texture,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+          toneMapped: false,
+        });
+        const card = new THREE.Mesh(geometry, material);
+        card.visible = false;
+        card.renderOrder = 20 + i;
+        card.userData = {
+          index: i,
+          phase: random(0, TAU),
+          speed: random(0.72, 1.18),
+          radius: random(9.2, 12.8),
+          lane: i % 3,
+          heightOffset: random(-2.5, 2.5),
+          spin: random(-0.13, 0.13),
+          orbitJitter: random(0, TAU),
+          currentScale: 0.01,
+        };
+        this.photoCardGroup.add(card);
+        this.photoCards.push(card);
+      }
+    }
+
     buildOrbitRibbons() {
       const parts = [];
       const ribbonCount = this.isMobile ? 4 : 6;
@@ -917,6 +1222,169 @@
       }
     }
 
+    setHandSteer(steer) {
+      const target = this.handSteer.target;
+      if (!steer) {
+        target.x = 0;
+        target.y = 0;
+        target.angle = 0;
+        target.speed = 0;
+        return;
+      }
+
+      target.x = clamp(Number(steer.x) || 0, -1, 1);
+      target.y = clamp(Number(steer.y) || 0, -1, 1);
+      target.angle = Number(steer.angle) || 0;
+      target.speed = clamp(Number(steer.speed) || 0, 0, 4);
+    }
+
+    updateHandSteer(delta) {
+      const { target, current } = this.handSteer;
+      const positionEase = 1 - Math.exp(-delta * 3.2);
+      const turnEase = 1 - Math.exp(-delta * 1.7);
+
+      current.x += (target.x - current.x) * positionEase;
+      current.y += (target.y - current.y) * positionEase;
+      current.angle += (target.angle - current.angle) * positionEase;
+      current.speed += (target.speed - current.speed) * positionEase;
+
+      const yawTarget = current.x * 1.45 + current.speed * 0.08;
+      const tiltTarget = -current.y * 0.38;
+      this.handSteer.yaw += (yawTarget - this.handSteer.yaw) * turnEase;
+      this.handSteer.tilt += (tiltTarget - this.handSteer.tilt) * turnEase;
+
+      if (this.photoCardGroup) {
+        this.photoCardGroup.rotation.y = this.handSteer.yaw;
+        this.photoCardGroup.rotation.z = this.handSteer.tilt;
+        this.photoCardGroup.position.y = current.y * 0.55;
+      }
+    }
+
+    selectPhotoAtHand(rawX, rawY) {
+      if (this.spread < 0.28 || !this.photoCards.length) return -1;
+
+      this.rayPoint.set(-((Number(rawX) || 0.5) - 0.5) * 2, -((Number(rawY) || 0.5) - 0.5) * 2);
+      this.raycaster.setFromCamera(this.rayPoint, this.camera);
+      const hits = this.raycaster.intersectObjects(this.photoCards, false);
+      let selected = hits[0]?.object || null;
+
+      if (!selected) {
+        let bestDistance = Infinity;
+        for (const card of this.photoCards) {
+          const projected = card.getWorldPosition(this.cardTarget).project(this.camera);
+          const distance = Math.hypot(projected.x - this.rayPoint.x, projected.y - this.rayPoint.y);
+          if (distance < bestDistance) {
+            bestDistance = distance;
+            selected = card;
+          }
+        }
+      }
+
+      if (!selected) return -1;
+      this.selectedPhoto = selected;
+      return selected.userData.index;
+    }
+
+    releasePhoto() {
+      const previous = this.selectedPhoto;
+      this.selectedPhoto = null;
+      return previous ? previous.userData.index : -1;
+    }
+
+    setCustomPhoto(file) {
+      const card = this.photoCards[0];
+      if (!card || !file || !String(file.type || "").startsWith("image/")) {
+        return Promise.resolve(false);
+      }
+
+      return new Promise((resolve) => {
+        const image = new Image();
+        const objectUrl = URL.createObjectURL(file);
+
+        image.onload = () => {
+          const texture = createPhotoCardTexture(0, image);
+          const previousTexture = card.material.map;
+          card.material.map = texture;
+          card.material.needsUpdate = true;
+          previousTexture?.dispose();
+          card.userData.custom = true;
+          this.customPhotoLoaded = true;
+          URL.revokeObjectURL(objectUrl);
+          resolve(true);
+        };
+
+        image.onerror = () => {
+          URL.revokeObjectURL(objectUrl);
+          resolve(false);
+        };
+
+        image.src = objectUrl;
+      });
+    }
+
+    updatePhotoCards(delta) {
+      const visibility = smoothstep(0.18, 0.74, this.spread);
+      if (!this.photoCardGroup) return;
+
+      this.photoCardGroup.visible = visibility > 0.012;
+      if (!this.photoCardGroup.visible) return;
+
+      const steer = this.handSteer.current;
+      for (const card of this.photoCards) {
+        const data = card.userData;
+        const isSelected = this.selectedPhoto === card;
+
+        if (isSelected) {
+          this.camera.getWorldDirection(this.cameraDirection);
+          this.cameraRight.setFromMatrixColumn(this.camera.matrixWorld, 0);
+          this.cameraUp.setFromMatrixColumn(this.camera.matrixWorld, 1);
+          this.cardTarget
+            .copy(this.camera.position)
+            .addScaledVector(this.cameraDirection, 11.6)
+            .addScaledVector(this.cameraRight, 0.8)
+            .addScaledVector(this.cameraUp, 0.15);
+          this.photoCardGroup.worldToLocal(this.cardTarget);
+        } else {
+          const orbitTime = this.time * data.speed + this.handSteer.yaw * 0.7;
+          const phase = data.phase + orbitTime;
+          const radius =
+            data.radius +
+            Math.sin(this.time * 0.17 + data.orbitJitter) * 1.45 +
+            steer.x * 0.7;
+          const y =
+            7.8 +
+            data.lane * 2.35 +
+            data.heightOffset * 0.38 +
+            Math.sin(this.time * 0.24 + data.orbitJitter) * 1.15 +
+            steer.y * 0.6;
+          this.cardTarget.set(
+            Math.cos(phase) * radius,
+            y,
+            Math.sin(phase) * radius
+          );
+        }
+
+        const positionEase = 1 - Math.exp(-delta * (isSelected ? 5.2 : 2.7));
+        card.position.lerp(this.cardTarget, positionEase);
+
+        const targetScale = isSelected ? 2.2 : 0.9;
+        const scaleEase = 1 - Math.exp(-delta * (isSelected ? 6.5 : 4.2));
+        const nextScale = card.scale.x + (targetScale - card.scale.x) * scaleEase;
+        card.scale.setScalar(nextScale);
+        data.currentScale = nextScale;
+
+        const targetOpacity = isSelected ? 1 : visibility * 0.94;
+        card.material.opacity += (targetOpacity - card.material.opacity) * scaleEase;
+        card.visible = card.material.opacity > 0.018;
+
+        card.lookAt(this.camera.position);
+        card.rotateZ(
+          data.spin * this.time * (isSelected ? 0.35 : 1) +
+            Math.sin(this.time * 0.37 + data.orbitJitter) * 0.045
+        );
+      }
+    }
+
     setHand(value) {
       this.handTarget = clamp(value, 0, 1);
     }
@@ -942,6 +1410,7 @@
 
     setSpread(value) {
       this.spreadTarget = clamp(Number(value) || 0, 0, 1);
+      if (this.spreadTarget < 0.1) this.releasePhoto();
     }
 
     triggerBurst() {
@@ -984,6 +1453,14 @@
         this.spreadVelocity = 0;
       }
 
+      this.updateHandSteer(delta);
+
+      if (this.giftPoints) {
+        const giftOpacity = 1 - smoothstep(0.08, 0.52, this.spread);
+        this.giftPoints.material.uniforms.uOpacity.value = giftOpacity;
+        this.giftPoints.visible = giftOpacity > 0.01;
+      }
+
       this.sharedUniforms.time.value = this.time;
       this.sharedUniforms.hand.value = this.hand;
       this.sharedUniforms.burst.value = this.spread;
@@ -995,8 +1472,9 @@
       }
 
       const baseRotation = this.reducedMotion ? 0.025 : 0.092;
+      const steerInfluence = this.handSteer.current.x * 0.13 + this.handSteer.current.angle * 0.018;
       const rotationSpeed =
-        baseRotation * (1 + this.hand * 3.4 + this.spread * 0.35);
+        baseRotation * (1 + this.hand * 3.4 + this.spread * 0.35) + steerInfluence;
       this.world.rotation.y -= delta * rotationSpeed;
 
       if (this.snow) {
@@ -1007,13 +1485,15 @@
 
       if (this.topStarGroup) {
         this.topStarGroup.quaternion.copy(this.camera.quaternion);
-        const starSpeed = 0.1 + this.hand * 0.62;
+        const starSpeed = 0.1 + this.hand * 0.62 + this.handSteer.current.speed * 0.08;
         this.topStarPoints.rotation.z = Math.sin(this.time * starSpeed) * 0.075;
         const pulse = 1 + Math.sin(this.time * 1.7) * 0.025 + this.hand * 0.06 + this.spread * 0.11;
         this.topFlare.scale.setScalar(8.2 * pulse);
         this.topAura.scale.setScalar(18 * (1 + this.hand * 0.09) * pulse);
         this.topFlare.material.opacity = 0.9 + this.hand * 0.08;
       }
+
+      this.updatePhotoCards(delta);
 
       this.controls.update();
       if (this.composer) this.composer.render();
@@ -1023,3 +1503,12 @@
 
   window.ParticleTreeScene = ParticleTreeScene;
 })();
+
+
+
+
+
+
+
+
+

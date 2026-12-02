@@ -67,6 +67,63 @@ assert.ok(
   (await page.evaluate(() => window.christmasTree.scene.spread)) > 0.94,
   "spread should remain open instead of collapsing automatically"
 );
+const giftCount = await page.evaluate(() => window.christmasTree.scene.giftCount);
+assert.ok(giftCount >= 12, "the fixed gift count should be available");
+assert.equal(
+  await page.evaluate(
+    () => window.christmasTree.scene.photoCards.length === window.christmasTree.scene.giftCount
+  ),
+  true,
+  "photo card count should equal the fixed gift count"
+);
+assert.equal(
+  await page.evaluate(() =>
+    typeof window.christmasTree.scene.selectPhotoAtHand === "function" &&
+    typeof window.christmasTree.scene.releasePhoto === "function" &&
+    typeof window.christmasTree.scene.setHandSteer === "function" &&
+    typeof window.christmasTree.scene.setCustomPhoto === "function"
+  ),
+  true,
+  "photo card scene controls should be exposed"
+);
+
+const selectedPhoto = await page.evaluate(() => {
+  const scene = window.christmasTree.scene;
+  return scene.selectPhotoAtHand(0.5, 0.5);
+});
+assert.ok(selectedPhoto >= 0, "palm pinch should select a photo card");
+assert.ok(
+  await page.evaluate(() => window.christmasTree.scene.selectedPhoto !== null),
+  "selected photo should be held for enlargement"
+);
+await page.evaluate(() => window.christmasTree.scene.releasePhoto());
+assert.equal(
+  await page.evaluate(() => window.christmasTree.scene.selectedPhoto),
+  null,
+  "released photo should return to the orbit"
+);
+
+await page.evaluate(() =>
+  window.christmasTree.scene.setHandSteer({ x: 0.8, y: -0.25, angle: 0.55, speed: 0.7 })
+);
+await page.waitForTimeout(450);
+const steer = await page.evaluate(() => window.christmasTree.scene.handSteer.current);
+assert.ok(steer.x > 0.5, "palm motion should steer the orbit");
+assert.ok(Math.abs(steer.y + 0.2) < 0.15, "vertical palm motion should tilt the orbit");
+
+const customPhotoLoaded = await page.evaluate(async () => {
+  const canvas = document.createElement("canvas");
+  canvas.width = 8;
+  canvas.height = 8;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#d6a74d";
+  context.fillRect(0, 0, 8, 8);
+  const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  const file = new File([blob], "custom-photo.png", { type: "image/png" });
+  await window.christmasTree.scene.setCustomPhoto(file);
+  return window.christmasTree.scene.customPhotoLoaded;
+});
+assert.equal(customPhotoLoaded, true, "one fixed card should accept a custom local photo");
 await page.evaluate(() => window.christmasTree.scene.setSpread(false));
 await page.waitForTimeout(1800);
 assert.ok(
@@ -107,3 +164,5 @@ await browser.close();
 
 assert.deepEqual(consoleErrors, [], `browser console errors:\n${consoleErrors.join("\n")}`);
 console.log("Browser smoke checks passed.");
+
+
