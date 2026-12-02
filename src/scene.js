@@ -136,7 +136,7 @@
     return texture;
   }
 
-  const GIFT_COUNT = { desktop: 16, mobile: 12 };
+  const GIFT_COUNT = { desktop: 16, mobile: 16 };
   const CARD_PALETTES = [
     ["#17263a", "#7a2638", "#d9aa55"],
     ["#1d3535", "#2f6d5a", "#e5c27a"],
@@ -1512,6 +1512,7 @@
 
   window.ParticleTreeScene = ParticleTreeScene;
 })();
+
 
 
 
