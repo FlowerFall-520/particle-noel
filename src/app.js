@@ -468,10 +468,17 @@
       state.detectorStage = "loading-fileset";
       scene.setModelLoading(true);
       const fileAssetUrls = await getFileMediaPipeAssetUrls();
-      const wasmBase = new URL("./vendor/mediapipe-tasks/wasm/", document.baseURI).href;
+      const usePublicCdn =
+        location.protocol === "https:" &&
+        !["localhost", "127.0.0.1"].includes(location.hostname);
+      const wasmBase = usePublicCdn
+        ? "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm"
+        : new URL("./vendor/mediapipe-tasks/wasm/", document.baseURI).href;
       const modelPath =
         fileAssetUrls?.["hand_landmarker.task"] ||
-        new URL("./vendor/mediapipe-tasks/hand_landmarker.task", document.baseURI).href;
+        (usePublicCdn
+          ? "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+          : new URL("./vendor/mediapipe-tasks/hand_landmarker.task", document.baseURI).href);
       const fileset = fileAssetUrls
         ? {
             wasmLoaderPath: fileAssetUrls["wasm/vision_wasm_internal.js"],
@@ -1069,6 +1076,7 @@
     getDebugState,
   };
 })();
+
 
 
 
