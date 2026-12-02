@@ -61,6 +61,7 @@ const cameraState = await page.evaluate(() => {
 assert.equal(cameraState.hasStream, true);
 assert.ok(cameraState.tracks >= 1);
 assert.equal(cameraState.toggle, "true");
+assert.equal(cameraState.debug.detectorMode, "worker"); 
 assert.ok(["CPU", "GPU"].includes(cameraState.debug.delegate));
 assert.ok(cameraState.debug.inferenceMs > 0);
 assert.ok(cameraState.debug.video.width <= 640);
@@ -69,3 +70,4 @@ assert.deepEqual(pageErrors, [], `page errors:\n${pageErrors.join("\n")}`);
 await page.screenshot({ path: "artifacts/browser-camera.png" });
 await browser.close();
 console.log("Camera and MediaPipe smoke checks passed.");
+
