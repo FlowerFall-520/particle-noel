@@ -24,6 +24,8 @@
     burstButton: document.getElementById("burstButton"),
     burstIcon: document.getElementById("burstIcon"),
     burstLabel: document.getElementById("burstLabel"),
+    photoUpload: document.getElementById("photoUpload"),
+    palmCursor: document.getElementById("palmCursor"),
     cameraError: document.getElementById("cameraError"),
     cameraErrorTitle: document.getElementById("cameraErrorTitle"),
     cameraErrorText: document.getElementById("cameraErrorText"),
@@ -64,6 +66,8 @@
     lastDetectionAt: 0,
     lastPose: null,
     lastEventType: "none",
+    pinchActive: false,
+    gestureEventCount: 0,
   };
 
   let scene;
@@ -145,6 +149,7 @@
     if (state.spreadActive === next) return;
 
     state.spreadActive = next;
+    if (!next) state.pinchActive = false;
     scene.setSpread(next);
     gestureEngine.setExpanded(next);
     document.body.classList.toggle("is-spread", next);
@@ -271,6 +276,37 @@
     detectionContext.restore();
   }
 
+  function updatePalmCursor(pose, motion, active) {
+    if (!pose || !motion || !active) {
+      elements.palmCursor?.classList.remove("active");
+      scene.setHandSteer(null);
+      return;
+    }
+
+    const mirroredX = -(motion.x - 0.5) * 2;
+    const vertical = (motion.y - 0.5) * 2;
+    const leftPercent = clampNumber((motion.x + 1) / 2, 0, 1) * 100;
+    const topPercent = clampNumber(motion.y, 0, 1) * 100;
+    const angleDegrees = (pose.palmAngle * 180) / Math.PI;
+
+    elements.palmCursor.style.left = `${leftPercent}%`;
+    elements.palmCursor.style.top = `${topPercent}%`;
+    elements.palmCursor.querySelector(".palm-arrow").style.transform =
+      `translateX(-50%) rotate(${angleDegrees}deg)`;
+    elements.palmCursor.classList.add("active");
+
+    scene.setHandSteer({
+      x: mirroredX,
+      y: vertical,
+      angle: pose.palmAngle,
+      speed: motion.speed,
+    });
+  }
+
+  function clampNumber(value, min, max) {
+    return Math.min(max, Math.max(min, value));
+  }
+
   function onHandResults(results) {
     const landmarks = results?.landmarks?.[0] || results?.multiHandLandmarks?.[0] || null;
     drawHandLandmarks(results);
@@ -280,39 +316,83 @@
     state.frameCount += 1;
     state.lastDetectionAt = now;
     state.lastEventType = event.type;
+    state.gestureEventCount += 1;
     state.lastPose = event.pose
       ? {
           isOpen: event.pose.isOpen,
           isFist: event.pose.isFist,
+          isPinching: event.pose.isPinching,
           stableOpen: event.pose.stableOpen,
           stableFist: event.pose.stableFist,
+          stablePinch: event.pose.stablePinch,
           extendedCount: event.pose.extendedCount,
+          extendedLongCount: event.pose.extendedLongCount,
+          pinchRatio: event.pose.pinchRatio,
+          extensionRatio: event.pose.extensionRatio,
+          palmAngle: event.pose.palmAngle,
           palm: event.pose.palm,
+          motion: event.motion,
         }
       : null;
+
     const retainPresence = core.shouldRetainHandPresence(
       now,
       state.lastHandSeenAt,
       650
     );
     state.cameraHand = Boolean(event.handPresent || retainPresence);
+
     if (event.handPresent) {
       state.lastHandSeenAt = now;
-      setGesturePhase(
-        event.pose?.stableOpen
-          ? state.spreadActive
-            ? "手掌已识别 · 星尘保持展开"
-            : "手掌已识别 · 展开星尘"
-          : event.pose?.isFist
-            ? state.spreadActive
-              ? "握拳保持 · 收拢星尘"
-              : "拳头已识别 · 张开手掌展开"
-            : "手部追踪中"
-      );
+      updatePalmCursor(event.pose, event.motion, true);
+
+      if (event.type === "pinchStart") {
+        state.pinchActive = true;
+        if (state.spreadActive && event.pose) {
+          const selected = scene.selectPhotoAtHand(
+            event.pose.palm.x,
+            event.pose.palm.y
+          );
+          setGesturePhase(
+            selected >= 0
+              ? `捏合选中照片 ${String(selected + 1).padStart(2, "0")}`
+              : "靠近小卡后捏合"
+          );
+        } else {
+          setGesturePhase("先张开手掌展开照片");
+        }
+      } else if (event.type === "pinchEnd") {
+        state.pinchActive = false;
+        scene.releasePhoto();
+        setGesturePhase(
+          state.spreadActive ? "已松开 · 小卡返回公转" : "先张开手掌展开照片"
+        );
+      } else if (event.type === "spread") {
+        setGesturePhase("手掌已识别 · 照片公转已展开");
+      } else if (event.type === "collapse") {
+        setGesturePhase("握拳保持 · 照片返回礼物");
+      } else if (event.pose?.stableOpen) {
+        setGesturePhase(
+          state.spreadActive
+            ? "手掌方向 · 控制照片公转"
+            : "手掌已识别 · 展开照片"
+        );
+      } else if (event.pose?.isFist) {
+        setGesturePhase(
+          state.spreadActive
+            ? "握拳保持 · 收拢星尘"
+            : "拳头已识别 · 张开手掌展开"
+        );
+      } else {
+        setGesturePhase("手掌方向 · 控制照片公转");
+      }
+
       elements.gestureHud.classList.add("active");
     } else if (!retainPresence) {
+      updatePalmCursor(null, null, false);
       setGesturePhase("将手放入取景框");
       elements.gestureHud.classList.remove("active");
+      state.pinchActive = false;
     }
 
     if (event.type === "spread") {
@@ -320,9 +400,9 @@
     } else if (event.type === "collapse") {
       setSpreadActive(false, "camera");
     }
+
     refreshHandInput();
   }
-
   function loadScriptOnce(src) {
     return new Promise((resolve, reject) => {
       const existing = [...document.scripts].find(
@@ -537,6 +617,7 @@
     setStatus("摄像头关闭 · 自动演示中");
     clearCameraError();
     scene.setHand(0);
+    scene.setHandSteer(null);
     if (hideDock) {
       setTimeout(() => {
         if (!state.stream && !state.uploading) elements.cameraDock.hidden = true;
@@ -748,11 +829,26 @@
 
   function bindPointerFallback() {
     const canvas = scene.renderer.domElement;
+
+    const updatePointerSteer = (event) => {
+      const rect = canvas.getBoundingClientRect();
+      const x = (event.clientX - rect.left) / Math.max(rect.width, 1);
+      const y = (event.clientY - rect.top) / Math.max(rect.height, 1);
+      scene.setHandSteer({
+        x: -(x - 0.5) * 2,
+        y: (y - 0.5) * 2,
+        angle: 0,
+        speed: 0.55,
+      });
+      return { x, y };
+    };
+
     canvas.addEventListener("pointerdown", (event) => {
       if (event.button !== 0 && event.pointerType === "mouse") return;
       state.pointerId = event.pointerId;
       state.pointerDownAt = performance.now();
       state.pointerPressureUntil = state.pointerDownAt + 1100;
+      updatePointerSteer(event);
       refreshHandInput();
       setGesturePhase("触控模拟 · 按住为拳头");
       elements.gestureHud.classList.add("active");
@@ -760,19 +856,33 @@
 
     canvas.addEventListener("pointermove", (event) => {
       if (event.pointerType === "touch" && event.pointerId !== state.pointerId) return;
-      state.pointerPressureUntil = performance.now() + (event.pointerType === "touch" ? 750 : 620);
+      state.pointerPressureUntil =
+        performance.now() + (event.pointerType === "touch" ? 750 : 620);
+      updatePointerSteer(event);
       refreshHandInput();
     });
 
     const releasePointer = (event) => {
       if (state.pointerId !== event.pointerId) return;
       const heldFor = performance.now() - state.pointerDownAt;
+      const normalized = updatePointerSteer(event);
       state.pointerId = null;
       state.pointerPressureUntil = performance.now() + 800;
+
       if (heldFor >= 260) {
         setSpreadActive(true, "pointer");
         setGesturePhase("触控张开 · 星尘保持展开");
+      } else if (state.spreadActive) {
+        const selected = scene.selectPhotoAtHand(normalized.x, normalized.y);
+        if (selected >= 0) {
+          setGesturePhase(`鼠标选中照片 ${String(selected + 1).padStart(2, "0")}`);
+          showToast("已选中照片 · 再次点击空白处返回公转", "◧", 2600);
+        } else {
+          scene.releasePhoto();
+          setGesturePhase("小卡继续公转");
+        }
       }
+
       refreshHandInput();
     };
 
@@ -783,11 +893,11 @@
         state.pointerPressureUntil = 0;
         elements.gestureHud.classList.remove("active");
         setGesturePhase("等待手势");
+        if (!state.cameraHand) scene.setHandSteer(null);
         refreshHandInput();
       }
     });
   }
-
   function bindControls() {
     elements.cameraToggle.addEventListener("click", () => {
       if (state.stream || state.videoSource === "upload") {
@@ -824,6 +934,23 @@
     });
     elements.videoUpload.addEventListener("change", (event) => {
       replayUploadedVideo(event.target.files?.[0]);
+    });
+
+    elements.photoUpload.addEventListener("change", async (event) => {
+      const file = event.target.files?.[0];
+      event.target.value = "";
+      if (!file) return;
+
+      if (!state.spreadActive) setSpreadActive(true, "button");
+      setGesturePhase("正在制作自定义照片卡");
+      const loaded = await scene.setCustomPhoto(file);
+      if (loaded) {
+        setGesturePhase("自定义照片已挂入公转队列");
+        showToast("自定义照片已保存在当前页面，不会上传", "◧", 3600);
+      } else {
+        setGesturePhase("照片读取失败");
+        showToast("这张图片无法读取，请换一张 PNG/JPG。", "!", 3600);
+      }
     });
 
     addEventListener("keydown", (event) => {
@@ -906,6 +1033,10 @@
       lastPose: state.lastPose,
       spreadActive: state.spreadActive,
       spreadValue: scene.spread,
+      selectedPhoto: scene.selectedPhoto?.userData.index ?? null,
+      customPhotoLoaded: scene.customPhotoLoaded,
+      photoCardCount: scene.photoCards.length,
+      handSteer: { ...scene.handSteer.current },
     };
   }
 
@@ -921,3 +1052,8 @@
     getDebugState,
   };
 })();
+
+
+
+
+

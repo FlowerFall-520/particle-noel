@@ -124,16 +124,29 @@
         </span>
       </div>
 
+      <div id="palmCursor" class="palm-cursor" aria-hidden="true">
+        <span class="palm-ring"></span>
+        <span class="palm-arrow">▲</span>
+        <i></i>
+      </div>
+
       <div class="bottom-ui">
         <div class="interaction-guide">
           <span><kbd>中键</kbd> 拖拽旋转</span>
           <span><i class="guide-dot"></i> 滚轮缩放</span>
           <span><kbd>空格</kbd> 展开 / 收拢星尘</span>
         </div>
-        <button id="burstButton" class="burst-button" type="button">
-          <span id="burstIcon">✦</span>
-          <span id="burstLabel">张开手掌</span>
-        </button>
+        <div class="photo-actions">
+          <label class="photo-button" for="photoUpload">
+            <span>◧</span>
+            自定义照片
+            <input id="photoUpload" type="file" accept="image/*" />
+          </label>
+          <button id="burstButton" class="burst-button" type="button">
+            <span id="burstIcon">✦</span>
+            <span id="burstLabel">张开手掌</span>
+          </button>
+        </div>
       </div>
 
       <div id="toast" class="toast" role="status">
@@ -164,3 +177,4 @@
     <script src="./src/app.js"></script>
   </body>
 </html>
+

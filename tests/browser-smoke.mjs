@@ -124,6 +124,24 @@ const customPhotoLoaded = await page.evaluate(async () => {
   return window.christmasTree.scene.customPhotoLoaded;
 });
 assert.equal(customPhotoLoaded, true, "one fixed card should accept a custom local photo");
+assert.equal(await page.locator("#photoUpload").count(), 1, "custom photo input should exist");
+assert.equal(await page.locator("#palmCursor").count(), 1, "palm direction cursor should exist");
+const uiPhotoBuffer = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
+  "base64"
+);
+await page.locator("#photoUpload").setInputFiles({
+  name: "ui-photo.png",
+  mimeType: "image/png",
+  buffer: uiPhotoBuffer,
+});
+await page.waitForFunction(
+  () => window.christmasTree.scene.customPhotoLoaded,
+  null,
+  { timeout: 5000 }
+);
+await page.evaluate(() => window.christmasTree.collapse());
+await page.waitForTimeout(1800);
 await page.evaluate(() => window.christmasTree.scene.setSpread(false));
 await page.waitForTimeout(1800);
 assert.ok(
@@ -164,5 +182,7 @@ await browser.close();
 
 assert.deepEqual(consoleErrors, [], `browser console errors:\n${consoleErrors.join("\n")}`);
 console.log("Browser smoke checks passed.");
+
+
 
 
