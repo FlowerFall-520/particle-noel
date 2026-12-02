@@ -477,6 +477,10 @@
       wasmGzip: new URL("./wasm/vision_wasm_internal.wasm.gz", assetBase).href,
       modelGzip: new URL("./hand_landmarker.task.gz", assetBase).href,
       modelPath: new URL("./hand_landmarker.task", assetBase).href,
+      fallbackWasmBase:
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm",
+      fallbackModelPath:
+        "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
     };
   }
 
@@ -532,6 +536,11 @@
           return;
         }
 
+        if (message.type === "status") {
+          setDockState("正在加载手势模型", message.message || "请稍候");
+          return;
+        }
+
         if (message.type === "initError") {
           if (settled) return;
           settled = true;
@@ -564,6 +573,8 @@
         wasmGzip: config.wasmGzip,
         modelGzip: config.modelGzip,
         modelPath: config.modelPath,
+        fallbackWasmBase: config.fallbackWasmBase,
+        fallbackModelPath: config.fallbackModelPath,
         delegate,
       });
     }).catch((error) => {
@@ -1251,6 +1262,7 @@
     getDebugState,
   };
 })();
+
 
 
 
