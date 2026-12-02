@@ -37,6 +37,11 @@ GitHub Pages 在线版本使用 HTTPS，并从 MediaPipe 官方 CDN 加载手势
 - 手掌放入镜头：旋转速度逐渐增加
 - 张开手掌：所有粒子平滑展开，并持续保持展开状态
 - 展开后：粒子形成覆盖整个画面的金、红、青三色四臂螺旋星系
+- 展开后：树上的固定数量礼物会变成金框照片卡，并以三圈不同路线公转
+- 手掌方向与移动：改变照片公转速度、偏移和倾斜
+- 食指与拇指捏合：粗略选中一张小卡并放大查看
+- 捏合松开：小卡缩小并平滑返回公转队列
+- “自定义照片”：选择本地图片替换其中一张照片卡，图片不会上传
 - 握拳保持片刻：粒子平滑收拢
 - 鼠标或触控按住片刻后松开：无摄像头时模拟张开手掌
 - 空格键或“张开手掌 / 收拢星尘”按钮：切换展开状态
@@ -44,7 +49,7 @@ GitHub Pages 在线版本使用 HTTPS，并从 MediaPipe 官方 CDN 加载手势
 
 摄像头画面只在本机进行识别，不会上传。通过局域网 HTTP 在手机或平板上访问时，需要部署到 HTTPS 才能调用摄像头。
 
-手势识别使用 MediaPipe `HandLandmarker` 的连续视频模式。硬件 WebGL 会启用 GPU delegate；软件渲染环境会自动切换 CPU delegate。摄像头开启时页面会适度降低渲染分辨率，以把资源优先留给手势识别。
+手势项目调研见 [docs/gesture-research.md](docs/gesture-research.md)。识别使用 MediaPipe `HandLandmarker` 的连续视频模式。硬件 WebGL 会启用 GPU delegate；软件渲染环境会自动切换 CPU delegate。摄像头开启时页面会适度降低渲染分辨率，以把资源优先留给手势识别。
 
 ## 隐私
 
@@ -57,3 +62,4 @@ GitHub Pages 在线版本使用 HTTPS，并从 MediaPipe 官方 CDN 加载手势
 
 本项目代码使用 MIT License。第三方组件与模型来源见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
