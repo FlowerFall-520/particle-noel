@@ -48,6 +48,11 @@
     inferenceMs: 0,
     inferenceCount: 0,
     detectorDelegate: null,
+    detectorMode: "main",
+    worker: null,
+    workerReady: false,
+    workerBusy: false,
+    lastFrameDispatch: 0,
     videoSource: null,
     uploading: false,
     requesting: false,
@@ -457,7 +462,130 @@
       : "";
   }
 
+  function canUseHandWorker() {
+    return typeof Worker === "function" && location.protocol !== "file:";
+  }
+
+  function workerModelConfig() {
+    const usePublicCdn =
+      location.protocol === "https:" &&
+      !["localhost", "127.0.0.1"].includes(location.hostname);
+    return {
+      wasmBase: usePublicCdn
+        ? "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm"
+        : new URL("./vendor/mediapipe-tasks/wasm/", document.baseURI).href,
+      modelPath: usePublicCdn
+        ? "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task"
+        : new URL("./vendor/mediapipe-tasks/hand_landmarker.task", document.baseURI).href,
+    };
+  }
+
+  async function ensureWorkerHands() {
+    if (state.worker && state.workerReady) return state.hands;
+    if (state.workerReadyPromise) return state.workerReadyPromise;
+
+    state.detectorMode = "worker";
+    state.detectorStage = "starting-worker";
+    scene.setModelLoading(true);
+    const config = workerModelConfig();
+    const delegate = core.chooseInferenceDelegate(webGLRendererInfo(), isMobile);
+    const worker = new Worker(
+      new URL("./src/hand-worker.js", document.baseURI),
+      { type: "classic" }
+    );
+    state.worker = worker;
+
+    state.workerReadyPromise = new Promise((resolve, reject) => {
+      let settled = false;
+      const timeoutId = setTimeout(() => {
+        if (settled) return;
+        settled = true;
+        reject(new Error("手势 Worker 初始化超时"));
+      }, 60000);
+
+      worker.onerror = (event) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeoutId);
+        reject(new Error(event.message || "手势 Worker 启动失败"));
+      };
+
+      worker.onmessage = (event) => {
+        const message = event.data || {};
+        if (message.type === "ready") {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeoutId);
+          state.workerReady = true;
+          state.detectorDelegate = message.delegate;
+          state.detectorStage = "ready";
+          state.hands = {
+            mode: "worker",
+            detectForVideo() {},
+          };
+          scene.setModelLoading(false);
+          setDockState(
+            "手势模型已就绪",
+            message.delegate === "GPU" ? "GPU 后台识别" : "CPU 后台识别"
+          );
+          resolve(state.hands);
+          return;
+        }
+
+        if (message.type === "initError") {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timeoutId);
+          reject(new Error(message.message || "手势 Worker 初始化失败"));
+          return;
+        }
+
+        if (message.type === "result") {
+          state.workerBusy = false;
+          state.inferenceMs = message.inferenceMs || state.inferenceMs;
+          state.inferenceCount += 1;
+          onHandResults({
+            landmarks: message.landmarks || [],
+            multiHandLandmarks: message.landmarks || [],
+          });
+          return;
+        }
+
+        if (message.type === "frameError") {
+          state.workerBusy = false;
+          console.warn("Worker frame failed:", message.message);
+        }
+      };
+
+      worker.postMessage({
+        type: "init",
+        wasmBase: config.wasmBase,
+        modelPath: config.modelPath,
+        delegate,
+      });
+    }).catch((error) => {
+      worker.terminate();
+      state.worker = null;
+      state.workerReady = false;
+      state.workerReadyPromise = null;
+      state.detectorStage = "error";
+      scene.setModelLoading(false);
+      throw error;
+    });
+
+    return state.workerReadyPromise;
+  }
+
   async function ensureHands() {
+    if (state.hands) return state.hands;
+    if (canUseHandWorker()) {
+      return ensureWorkerHands();
+    }
+    return ensureMainThreadHands();
+  }
+
+  async function ensureMainThreadHands() {
+    state.detectorMode = "main";
     if (state.hands) return state.hands;
     if (detectorLoadingPromise) return detectorLoadingPromise;
     if (!window.Vision?.HandLandmarker || !window.Vision?.FilesetResolver) {
@@ -552,35 +680,65 @@
   async function detectionLoop() {
     if (!state.detectionRunning) return;
     const video = elements.cameraVideo;
+
     try {
       const detector = await ensureHands();
-      if (
+      const hasNewFrame =
         video.readyState >= 2 &&
         !video.paused &&
         !video.ended &&
-        video.currentTime !== state.lastVideoTime
-      ) {
+        video.currentTime !== state.lastVideoTime;
+
+      if (hasNewFrame) {
         state.lastVideoTime = video.currentTime;
-        const inferenceStarted = performance.now();
         const timestamp = Math.max(
-          inferenceStarted,
+          performance.now(),
           state.lastInferenceTimestamp + 1
         );
-        const results = detector.detectForVideo(video, timestamp);
-        state.lastInferenceTimestamp = timestamp;
-        const inferenceDuration = performance.now() - inferenceStarted;
-        state.inferenceMs = state.inferenceMs
-          ? state.inferenceMs * 0.78 + inferenceDuration * 0.22
-          : inferenceDuration;
-        state.inferenceCount += 1;
-        onHandResults(results);
+
+        if (state.detectorMode === "worker") {
+          if (state.workerReady && !state.workerBusy) {
+            state.workerBusy = true;
+            state.lastInferenceTimestamp = timestamp;
+            try {
+              const bitmap = await createImageBitmap(video);
+              state.worker.postMessage(
+                { type: "frame", bitmap, timestamp },
+                [bitmap]
+              );
+            } catch (error) {
+              state.workerBusy = false;
+              throw error;
+            }
+          }
+        } else {
+          const inferenceStarted = performance.now();
+          const results = detector.detectForVideo(video, timestamp);
+          state.lastInferenceTimestamp = timestamp;
+          const inferenceDuration = performance.now() - inferenceStarted;
+          state.inferenceMs = state.inferenceMs
+            ? state.inferenceMs * 0.78 + inferenceDuration * 0.22
+            : inferenceDuration;
+          state.inferenceCount += 1;
+          onHandResults(results);
+        }
       }
     } catch (error) {
       console.error("Hand tracking failed", error);
       state.detectionRunning = false;
-      state.hands?.close?.();
-      state.hands = null;
+      state.workerBusy = false;
+      if (state.detectorMode === "worker") {
+        state.worker?.terminate();
+        state.worker = null;
+        state.workerReady = false;
+        state.workerReadyPromise = null;
+        state.detectorMode = "main";
+      } else {
+        state.hands?.close?.();
+        state.hands = null;
+      }
       detectorLoadingPromise = null;
+      scene.setModelLoading(false);
       setDockState("手势模型加载失败", "鼠标、触控和空格键仍可交互");
       setStatus("手势识别不可用 · 触控模式就绪", "warning");
       showToast("手势模型未能启动；已自动保留触控手势。", "!", 6000);
@@ -591,7 +749,6 @@
       state.detectionFrame = requestAnimationFrame(detectionLoop);
     }
   }
-
   function startDetectionLoop() {
     if (state.detectionRunning) return;
     state.detectionRunning = true;
@@ -789,9 +946,8 @@
       state.videoSource = "camera";
       elements.cameraVideo.srcObject = stream;
       elements.cameraVideo.loop = false;
-      setDockState("正在加载本地手势模型", "首次启动请稍候，模型只在本机运行");
-      await ensureHands();
       await elements.cameraVideo.play();
+      setDockState("摄像头已开启", "后台正在加载手势识别模型");
       scene.setCameraPerformance(true);
       elements.videoShell.classList.add("has-video");
       elements.cameraVideo.classList.add("camera-active");
@@ -1046,6 +1202,7 @@
       },
       mediaPipeLoaded: Boolean(state.hands),
       detector: "HandLandmarker",
+      detectorMode: state.detectorMode,
       delegate: state.detectorDelegate,
       detectorStage: state.detectorStage,
       inferenceMs: state.inferenceMs,
@@ -1076,6 +1233,13 @@
     getDebugState,
   };
 })();
+
+
+
+
+
+
+
 
 
 
