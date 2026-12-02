@@ -68,7 +68,7 @@ assert.ok(
   "spread should remain open instead of collapsing automatically"
 );
 const giftCount = await page.evaluate(() => window.christmasTree.scene.giftCount);
-assert.ok(giftCount >= 12, "the fixed gift count should be available");
+assert.equal(giftCount, 16, "the fixed gift count should be 16 on every device");
 assert.equal(
   await page.evaluate(
     () => window.christmasTree.scene.photoCards.length === window.christmasTree.scene.giftCount
@@ -182,6 +182,7 @@ await browser.close();
 
 assert.deepEqual(consoleErrors, [], `browser console errors:\n${consoleErrors.join("\n")}`);
 console.log("Browser smoke checks passed.");
+
 
 
 
