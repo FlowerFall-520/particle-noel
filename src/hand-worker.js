@@ -1,3 +1,17 @@
+self.window = self;
+self.document = self.document || {
+  createElement(tagName) {
+    if (String(tagName).toLowerCase() === "canvas") {
+      const canvas = new OffscreenCanvas(1, 1);
+      canvas.style = {};
+      return canvas;
+    }
+    return { style: {} };
+  },
+  createElementNS(_namespace, tagName) {
+    return self.document.createElement(tagName);
+  },
+};
 self.exports = {};
 self.module = { exports: self.exports };
 importScripts(new URL("../vendor/mediapipe-tasks-0.10.3/vision_bundle_cjs.js", self.location.href).href);
@@ -119,6 +133,7 @@ self.onmessage = async (event) => {
     }
   }
 };
+
 
 
 
