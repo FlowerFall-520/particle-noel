@@ -1,5 +1,8 @@
-/* global Vision */
-importScripts(new URL("../vendor/mediapipe-tasks/vision_bundle.js", self.location.href).href);
+self.exports = {};
+self.module = { exports: self.exports };
+importScripts(new URL("../vendor/mediapipe-tasks-0.10.3/vision_bundle_cjs.js", self.location.href).href);
+const TaskFilesetResolver = self.exports.FilesetResolver || self.FilesetResolver;
+const TaskHandLandmarker = self.exports.HandLandmarker || self.HandLandmarker;
 
 let detector = null;
 let lastTimestamp = 0;
@@ -19,7 +22,7 @@ async function gzipBlobUrl(url, type) {
 }
 
 async function createDetector(fileset, modelPath, delegate) {
-  return Vision.HandLandmarker.createFromOptions(fileset, {
+  return TaskHandLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: modelPath, delegate },
     runningMode: "VIDEO",
     numHands: 1,
@@ -61,7 +64,7 @@ self.onmessage = async (event) => {
       }
 
       if (!fileset) {
-        fileset = await Vision.FilesetResolver.forVisionTasks(
+        fileset = await TaskFilesetResolver.forVisionTasks(
           message.fallbackWasmBase || message.wasmBase
         );
         modelPath = message.fallbackModelPath || message.modelPath;
@@ -116,6 +119,10 @@ self.onmessage = async (event) => {
     }
   }
 };
+
+
+
+
 
 
 
