@@ -300,11 +300,15 @@
   }
 
   function chooseInferenceDelegate(rendererInfo = "") {
-    return /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(
-      String(rendererInfo)
-    )
-      ? "CPU"
-      : "GPU";
+    const info = String(rendererInfo || "").trim();
+    if (
+      !info ||
+      /unknown/i.test(info) ||
+      /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(info)
+    ) {
+      return "CPU";
+    }
+    return "GPU";
   }
 
   function shouldRetainHandPresence(now, lastSeenAt, graceMs = 650) {
@@ -385,4 +389,5 @@
     shouldRetainHandPresence,
   };
 });
+
 
