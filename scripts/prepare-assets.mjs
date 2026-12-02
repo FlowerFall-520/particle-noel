@@ -2,10 +2,12 @@ import {
   copyFileSync,
   existsSync,
   mkdirSync,
+  readFileSync,
   writeFileSync,
 } from "node:fs";
 import { resolve } from "node:path";
 import { execFileSync } from "node:child_process";
+import { gzipSync } from "node:zlib";
 
 const sourceRoot = resolve("node_modules/@mediapipe/tasks-vision");
 const tasksRoot = resolve("vendor/mediapipe-tasks");
@@ -38,6 +40,16 @@ if (!existsSync(modelPath)) {
 }
 
 if (existsSync(modelPath)) {
+  writeFileSync(
+    resolve(tasksRoot, "hand_landmarker.task.gz"),
+    gzipSync(readFileSync(modelPath), { level: 9 })
+  );
+  writeFileSync(
+    resolve(wasmRoot, "vision_wasm_internal.wasm.gz"),
+    gzipSync(readFileSync(resolve(wasmRoot, "vision_wasm_internal.wasm")), {
+      level: 9,
+    })
+  );
   execFileSync(
     process.execPath,
     [resolve("scripts/build-mediapipe-tasks-assets.mjs")],
@@ -46,3 +58,4 @@ if (existsSync(modelPath)) {
 }
 
 console.log("MediaPipe runtime assets are ready.");
+
