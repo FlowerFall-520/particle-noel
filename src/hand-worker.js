@@ -4,6 +4,14 @@ importScripts(new URL("../vendor/mediapipe-tasks/vision_bundle.js", self.locatio
 let detector = null;
 let lastTimestamp = 0;
 
+async function gzipBlobUrl(url, type) {
+  const response = await fetch(url);
+  if (!response.ok) throw new Error(`Compressed asset failed: ${response.status}`);
+  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+  const buffer = await new Response(stream).arrayBuffer();
+  return URL.createObjectURL(new Blob([buffer], { type }));
+}
+
 async function createDetector(fileset, modelPath, delegate) {
   return Vision.HandLandmarker.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: modelPath, delegate },
@@ -20,11 +28,31 @@ self.onmessage = async (event) => {
 
   if (message.type === "init") {
     try {
-      const fileset = await Vision.FilesetResolver.forVisionTasks(message.wasmBase);
+      let fileset;
+      let modelPath = message.modelPath;
+
+      if (
+        message.wasmGzip &&
+        message.modelGzip &&
+        typeof DecompressionStream === "function"
+      ) {
+        const [wasmBinaryPath, compressedModelPath] = await Promise.all([
+          gzipBlobUrl(message.wasmGzip, "application/wasm"),
+          gzipBlobUrl(message.modelGzip, "application/octet-stream"),
+        ]);
+        fileset = {
+          wasmLoaderPath: message.wasmLoaderPath,
+          wasmBinaryPath,
+        };
+        modelPath = compressedModelPath;
+      } else {
+        fileset = await Vision.FilesetResolver.forVisionTasks(message.wasmBase);
+      }
+
       let delegate = message.delegate || "CPU";
 
       try {
-        detector = await createDetector(fileset, message.modelPath, delegate);
+        detector = await createDetector(fileset, modelPath, delegate);
       } catch (error) {
         if (delegate !== "GPU") throw error;
         delegate = "CPU";
@@ -70,3 +98,4 @@ self.onmessage = async (event) => {
     }
   }
 };
+
