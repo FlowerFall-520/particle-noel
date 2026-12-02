@@ -145,9 +145,14 @@ test("hardware WebGL renderers use the GPU delegate", () => {
   );
 });
 
-test("unknown mobile renderer info uses CPU for reliability", () => {
-  assert.equal(chooseInferenceDelegate(""), "CPU");
-  assert.equal(chooseInferenceDelegate("unknown"), "CPU");
+test("unknown desktop renderer info uses CPU", () => {
+  assert.equal(chooseInferenceDelegate("", false), "CPU");
+  assert.equal(chooseInferenceDelegate("unknown", false), "CPU");
+});
+
+test("unknown mobile renderer info tries GPU first", () => {
+  assert.equal(chooseInferenceDelegate("", true), "GPU");
+  assert.equal(chooseInferenceDelegate("unknown", true), "GPU");
 });
 
 test("hand presence survives short tracker gaps", () => {
@@ -177,4 +182,5 @@ test("insecure context is reported before requesting a camera", () => {
   assert.equal(result.code, "insecure");
   assert.match(result.instructions, /localhost|HTTPS/);
 });
+
 
