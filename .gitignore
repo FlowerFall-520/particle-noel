@@ -13,4 +13,6 @@ vendor/mediapipe-hands-assets.js
 vendor/mediapipe-tasks/wasm/*
 !vendor/mediapipe-tasks/wasm/vision_wasm_internal.js
 !vendor/mediapipe-tasks/wasm/vision_wasm_internal.wasm
+!vendor/mediapipe-tasks/wasm/vision_wasm_internal.wasm.gz
+
 
