@@ -470,15 +470,16 @@
   }
 
   function workerModelConfig() {
-    const assetBase = new URL("./vendor/mediapipe-tasks/", document.baseURI).href;
+    const wasmBase = new URL("./vendor/mediapipe-tasks-0.10.3/", document.baseURI).href;
+    const modelBase = new URL("./vendor/mediapipe-tasks/", document.baseURI).href;
     return {
-      wasmBase: new URL("./wasm/", assetBase).href,
-      wasmLoaderPath: new URL("./wasm/vision_wasm_internal.js", assetBase).href,
-      wasmGzip: new URL("./wasm/vision_wasm_internal.wasm.gz", assetBase).href,
-      modelGzip: new URL("./hand_landmarker.task.gz", assetBase).href,
-      modelPath: new URL("./hand_landmarker.task", assetBase).href,
+      wasmBase: new URL("./wasm/", wasmBase).href,
+      wasmLoaderPath: new URL("./wasm/vision_wasm_internal.js", wasmBase).href,
+      wasmGzip: new URL("./wasm/vision_wasm_internal.wasm.gz", wasmBase).href,
+      modelGzip: new URL("./hand_landmarker.task.gz", modelBase).href,
+      modelPath: new URL("./hand_landmarker.task", modelBase).href,
       fallbackWasmBase:
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.2.3/wasm",
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.3/wasm",
       fallbackModelPath:
         "https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",
     };
@@ -1262,6 +1263,8 @@
     getDebugState,
   };
 })();
+
+
 
 
 
