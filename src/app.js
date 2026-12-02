@@ -66,6 +66,7 @@
     lastDetectionAt: 0,
     lastPose: null,
     lastEventType: "none",
+    detectorStage: "idle",
     pinchActive: false,
     gestureEventCount: 0,
   };
@@ -464,6 +465,7 @@
     }
 
     detectorLoadingPromise = (async () => {
+      state.detectorStage = "loading-fileset";
       const fileAssetUrls = await getFileMediaPipeAssetUrls();
       const wasmBase = new URL("./vendor/mediapipe-tasks/wasm/", document.baseURI).href;
       const modelPath =
@@ -476,6 +478,7 @@
           }
         : await window.Vision.FilesetResolver.forVisionTasks(wasmBase);
 
+      state.detectorStage = "creating-detector";
       const preferredDelegate = core.chooseInferenceDelegate(webGLRendererInfo());
       const createDetector = (delegate) =>
         window.Vision.HandLandmarker.createFromOptions(fileset, {
@@ -519,6 +522,7 @@
 
       state.detectorDelegate = activeDelegate;
       state.hands = detector;
+      state.detectorStage = "ready";
       setDockState(
         "手势模型已就绪",
         activeDelegate === "GPU" ? "GPU 快速识别" : "CPU 流畅识别"
@@ -1030,6 +1034,7 @@
       mediaPipeLoaded: Boolean(state.hands),
       detector: "HandLandmarker",
       delegate: state.detectorDelegate,
+      detectorStage: state.detectorStage,
       inferenceMs: state.inferenceMs,
       inferenceCount: state.inferenceCount,
       detectionRunning: state.detectionRunning,
@@ -1058,6 +1063,7 @@
     getDebugState,
   };
 })();
+
 
 
 
