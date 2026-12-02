@@ -1389,6 +1389,10 @@
       this.handTarget = clamp(value, 0, 1);
     }
 
+    setModelLoading(active) {
+      this.modelLoading = Boolean(active);
+    }
+
     setCameraPerformance(active) {
       this.cameraPerformance = Boolean(active);
       const pixelRatio = Math.min(
@@ -1434,6 +1438,11 @@
       requestAnimationFrame(this.animate);
       const delta = Math.min(this.clock.getDelta(), 0.05);
       this.time += delta;
+
+      if (this.modelLoading) {
+        this.controls.update();
+        return;
+      }
 
       const handEase = this.handTarget > this.hand ? 1.65 : 2.7;
       this.hand += (this.handTarget - this.hand) * Math.min(1, handEase * delta);
@@ -1503,6 +1512,7 @@
 
   window.ParticleTreeScene = ParticleTreeScene;
 })();
+
 
 
 

@@ -466,6 +466,7 @@
 
     detectorLoadingPromise = (async () => {
       state.detectorStage = "loading-fileset";
+      scene.setModelLoading(true);
       const fileAssetUrls = await getFileMediaPipeAssetUrls();
       const wasmBase = new URL("./vendor/mediapipe-tasks/wasm/", document.baseURI).href;
       const modelPath =
@@ -523,6 +524,7 @@
       state.detectorDelegate = activeDelegate;
       state.hands = detector;
       state.detectorStage = "ready";
+      scene.setModelLoading(false);
       setDockState(
         "手势模型已就绪",
         activeDelegate === "GPU" ? "GPU 快速识别" : "CPU 流畅识别"
@@ -534,6 +536,8 @@
       return await detectorLoadingPromise;
     } catch (error) {
       detectorLoadingPromise = null;
+      state.detectorStage = "error";
+      scene.setModelLoading(false);
       throw error;
     }
   }
@@ -1065,6 +1069,7 @@
     getDebugState,
   };
 })();
+
 
 
 
