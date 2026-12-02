@@ -487,7 +487,7 @@
         : await window.Vision.FilesetResolver.forVisionTasks(wasmBase);
 
       state.detectorStage = "creating-detector";
-      const preferredDelegate = core.chooseInferenceDelegate(webGLRendererInfo());
+      const preferredDelegate = core.chooseInferenceDelegate(webGLRendererInfo(), isMobile);
       const createDetector = (delegate) =>
         window.Vision.HandLandmarker.createFromOptions(fileset, {
           baseOptions: {
@@ -1076,6 +1076,7 @@
     getDebugState,
   };
 })();
+
 
 
 
