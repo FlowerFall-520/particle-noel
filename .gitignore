@@ -16,3 +16,12 @@ vendor/mediapipe-tasks/wasm/*
 !vendor/mediapipe-tasks/wasm/vision_wasm_internal.wasm.gz
 
 
+
+# MediaPipe 0.10.3 worker runtime: commit only files used by the worker.
+/vendor/mediapipe-tasks-0.10.3/*
+!/vendor/mediapipe-tasks-0.10.3/vision_bundle_cjs.js
+!/vendor/mediapipe-tasks-0.10.3/wasm/
+/vendor/mediapipe-tasks-0.10.3/wasm/*
+!/vendor/mediapipe-tasks-0.10.3/wasm/vision_wasm_internal.js
+!/vendor/mediapipe-tasks-0.10.3/wasm/vision_wasm_internal.wasm
+!/vendor/mediapipe-tasks-0.10.3/wasm/vision_wasm_internal.wasm.gz
