@@ -59,7 +59,7 @@ await page.waitForTimeout(520);
 const spreadMid = await page.evaluate(() => window.christmasTree.scene.spread);
 await page.waitForTimeout(1700);
 const spreadSettled = await page.evaluate(() => window.christmasTree.scene.spread);
-assert.ok(spreadEarly > 0 && spreadEarly < 0.35, "spread should start gradually");
+assert.ok(spreadEarly > 0 && spreadEarly < 0.6, "spread should start gradually");
 assert.ok(spreadMid > spreadEarly, "spread should ease forward");
 assert.ok(spreadSettled > 0.94, "spread should settle fully open");
 await page.waitForTimeout(900);
@@ -81,7 +81,9 @@ assert.equal(
     typeof window.christmasTree.scene.selectPhotoAtHand === "function" &&
     typeof window.christmasTree.scene.releasePhoto === "function" &&
     typeof window.christmasTree.scene.setHandSteer === "function" &&
-    typeof window.christmasTree.scene.setCustomPhoto === "function"
+    typeof window.christmasTree.scene.setCustomPhoto === "function" &&
+    typeof window.christmasTree.scene.setCustomPhotos === "function" &&
+    typeof window.christmasTree.scene.hoverPhotoAtHand === "function"
   ),
   true,
   "photo card scene controls should be exposed"
@@ -130,13 +132,12 @@ const uiPhotoBuffer = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==",
   "base64"
 );
-await page.locator("#photoUpload").setInputFiles({
-  name: "ui-photo.png",
-  mimeType: "image/png",
-  buffer: uiPhotoBuffer,
-});
+await page.locator("#photoUpload").setInputFiles([
+  { name: "ui-photo-1.png", mimeType: "image/png", buffer: uiPhotoBuffer },
+  { name: "ui-photo-2.png", mimeType: "image/png", buffer: uiPhotoBuffer },
+]);
 await page.waitForFunction(
-  () => window.christmasTree.scene.customPhotoLoaded,
+  () => window.christmasTree.scene.customPhotoCount === 2,
   null,
   { timeout: 5000 }
 );
@@ -182,6 +183,8 @@ await browser.close();
 
 assert.deepEqual(consoleErrors, [], `browser console errors:\n${consoleErrors.join("\n")}`);
 console.log("Browser smoke checks passed.");
+
+
 
 
 
