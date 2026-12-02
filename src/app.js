@@ -495,7 +495,7 @@
     const config = workerModelConfig();
     const delegate = core.chooseInferenceDelegate(webGLRendererInfo(), isMobile);
     const worker = new Worker(
-      new URL("./src/hand-worker.js", document.baseURI),
+      new URL("./src/hand-worker.js?v=20261203a", document.baseURI),
       { type: "classic" }
     );
     state.worker = worker;
@@ -1263,6 +1263,7 @@
     getDebugState,
   };
 })();
+
 
 
 
