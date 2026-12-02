@@ -8,8 +8,9 @@ artifacts/
 Thumbs.db
 
 # Downloaded or generated locally for file:// and localhost use.
-vendor/mediapipe-tasks/hand_landmarker.task
-vendor/mediapipe-tasks/wasm/
-vendor/mediapipe-tasks-assets.js
 vendor/mediapipe-hands/
 vendor/mediapipe-hands-assets.js
+vendor/mediapipe-tasks/wasm/*
+!vendor/mediapipe-tasks/wasm/vision_wasm_internal.js
+!vendor/mediapipe-tasks/wasm/vision_wasm_internal.wasm
+

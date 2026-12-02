@@ -26,7 +26,7 @@ npm start
 
 Chrome 或 Edge 直接双击 `index.html` 时，页面会把本地 MediaPipe 模型转换为 Blob URL，避开 `file://` 对模型文件的跨域限制。首次启用会多花几秒读取约 30MB 的本地资源包。
 
-GitHub Pages 在线版本使用 HTTPS，并从 MediaPipe 官方 CDN 加载手势模型。
+GitHub Pages 在线版本使用 HTTPS，并直接读取仓库内的 MediaPipe WASM 与模型，不依赖外部 CDN。
 
 ## 交互
 
@@ -47,7 +47,7 @@ GitHub Pages 在线版本使用 HTTPS，并从 MediaPipe 官方 CDN 加载手势
 - 空格键或“张开手掌 / 收拢星尘”按钮：切换展开状态
 - “导入手势视频”：没有摄像头时仍可测试本地手势识别
 
-摄像头画面只在本机进行识别，不会上传。通过局域网 HTTP 在手机或平板上访问时，需要部署到 HTTPS 才能调用摄像头。
+摄像头画面、手势模型推理和自定义照片都只在当前设备本地进行，不会上传。通过局域网 HTTP 在手机或平板上访问时，需要部署到 HTTPS 才能调用摄像头。
 
 手势项目调研见 [docs/gesture-research.md](docs/gesture-research.md)。识别使用 MediaPipe `HandLandmarker` 的连续视频模式。硬件 WebGL 会启用 GPU delegate；软件渲染环境会自动切换 CPU delegate。摄像头开启时页面会适度降低渲染分辨率，以把资源优先留给手势识别。
 
@@ -62,4 +62,5 @@ GitHub Pages 在线版本使用 HTTPS，并从 MediaPipe 官方 CDN 加载手势
 
 本项目代码使用 MIT License。第三方组件与模型来源见
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
 
