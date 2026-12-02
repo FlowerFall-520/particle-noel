@@ -299,14 +299,13 @@
       .sort((a, b) => b.score - a.score || a.index - b.index)[0].id;
   }
 
-  function chooseInferenceDelegate(rendererInfo = "") {
+  function chooseInferenceDelegate(rendererInfo = "", isMobileDevice = false) {
     const info = String(rendererInfo || "").trim();
-    if (
-      !info ||
-      /unknown/i.test(info) ||
-      /swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(info)
-    ) {
+    if (/swiftshader|llvmpipe|softpipe|software|microsoft basic render/i.test(info)) {
       return "CPU";
+    }
+    if (!info || /unknown/i.test(info)) {
+      return isMobileDevice ? "GPU" : "CPU";
     }
     return "GPU";
   }
@@ -389,5 +388,6 @@
     shouldRetainHandPresence,
   };
 });
+
 
 
