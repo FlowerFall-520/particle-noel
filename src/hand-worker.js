@@ -36,17 +36,29 @@ self.onmessage = async (event) => {
         message.modelGzip &&
         typeof DecompressionStream === "function"
       ) {
-        const [wasmBinaryPath, compressedModelPath] = await Promise.all([
-          gzipBlobUrl(message.wasmGzip, "application/wasm"),
-          gzipBlobUrl(message.modelGzip, "application/octet-stream"),
-        ]);
-        fileset = {
-          wasmLoaderPath: message.wasmLoaderPath,
-          wasmBinaryPath,
-        };
-        modelPath = compressedModelPath;
-      } else {
-        fileset = await Vision.FilesetResolver.forVisionTasks(message.wasmBase);
+        try {
+          const [wasmBinaryPath, compressedModelPath] = await Promise.all([
+            gzipBlobUrl(message.wasmGzip, "application/wasm"),
+            gzipBlobUrl(message.modelGzip, "application/octet-stream"),
+          ]);
+          fileset = {
+            wasmLoaderPath: message.wasmLoaderPath,
+            wasmBinaryPath,
+          };
+          modelPath = compressedModelPath;
+        } catch (error) {
+          self.postMessage({
+            type: "status",
+            message: "压缩模型读取失败，切换官方模型源",
+          });
+        }
+      }
+
+      if (!fileset) {
+        fileset = await Vision.FilesetResolver.forVisionTasks(
+          message.fallbackWasmBase || message.wasmBase
+        );
+        modelPath = message.fallbackModelPath || message.modelPath;
       }
 
       let delegate = message.delegate || "CPU";
@@ -56,7 +68,7 @@ self.onmessage = async (event) => {
       } catch (error) {
         if (delegate !== "GPU") throw error;
         delegate = "CPU";
-        detector = await createDetector(fileset, message.modelPath, delegate);
+        detector = await createDetector(fileset, modelPath, delegate);
       }
 
       self.postMessage({ type: "ready", delegate });
@@ -98,4 +110,5 @@ self.onmessage = async (event) => {
     }
   }
 };
+
 
