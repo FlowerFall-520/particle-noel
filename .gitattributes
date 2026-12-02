@@ -8,3 +8,6 @@ vendor/mediapipe-tasks-assets.js linguist-generated=true
 
 *.gz binary
 
+
+vendor/**/*.wasm binary
+
