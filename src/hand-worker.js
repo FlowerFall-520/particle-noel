@@ -5,11 +5,17 @@ let detector = null;
 let lastTimestamp = 0;
 
 async function gzipBlobUrl(url, type) {
-  const response = await fetch(url);
-  if (!response.ok) throw new Error(`Compressed asset failed: ${response.status}`);
-  const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
-  const buffer = await new Response(stream).arrayBuffer();
-  return URL.createObjectURL(new Blob([buffer], { type }));
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 12000);
+  try {
+    const response = await fetch(url, { signal: controller.signal });
+    if (!response.ok) throw new Error(`Compressed asset failed: ${response.status}`);
+    const stream = response.body.pipeThrough(new DecompressionStream("gzip"));
+    const buffer = await new Response(stream).arrayBuffer();
+    return URL.createObjectURL(new Blob([buffer], { type }));
+  } finally {
+    clearTimeout(timeoutId);
+  }
 }
 
 async function createDetector(fileset, modelPath, delegate) {
@@ -110,5 +116,6 @@ self.onmessage = async (event) => {
     }
   }
 };
+
 
 
