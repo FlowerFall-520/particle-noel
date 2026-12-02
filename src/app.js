@@ -486,7 +486,7 @@
 
     state.detectorMode = "worker";
     state.detectorStage = "starting-worker";
-    scene.setModelLoading(true);
+    scene.setModelLoading(false);
     const config = workerModelConfig();
     const delegate = core.chooseInferenceDelegate(webGLRendererInfo(), isMobile);
     const worker = new Worker(
@@ -1233,6 +1233,7 @@
     getDebugState,
   };
 })();
+
 
 
 
