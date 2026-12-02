@@ -14,7 +14,7 @@
     "test:all": "npm test && npm run test:file && npm run test:browser && npm run test:camera"
   },
   "dependencies": {
-    "@mediapipe/tasks-vision": "^1.2.3",
+    "@mediapipe/tasks-vision": "^0.10.3",
     "three": "0.128.0"
   },
   "devDependencies": {
@@ -24,4 +24,3 @@
     "node": ">=18"
   }
 }
-
