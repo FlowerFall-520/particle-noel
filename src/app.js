@@ -778,6 +778,8 @@
       state.videoSource = "camera";
       elements.cameraVideo.srcObject = stream;
       elements.cameraVideo.loop = false;
+      setDockState("正在加载本地手势模型", "首次启动请稍候，模型只在本机运行");
+      await ensureHands();
       await elements.cameraVideo.play();
       scene.setCameraPerformance(true);
       elements.videoShell.classList.add("has-video");
@@ -1063,6 +1065,7 @@
     getDebugState,
   };
 })();
+
 
 
 
