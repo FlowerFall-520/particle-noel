@@ -58,11 +58,19 @@
       return {
         isOpen: false,
         isFist: false,
+        isPinching: false,
         extendedCount: 0,
+        extendedLongCount: 0,
+        pinchRatio: 1,
+        extensionRatio: 0,
+        palmAngle: 0,
         palm: { x: 0.5, y: 0.5 },
       };
     }
 
+    const wrist = landmarks[0];
+    const middleMcp = landmarks[9];
+    const handSize = Math.max(distance(wrist, middleMcp), 0.001);
     const longFingerMcps = [5, 9, 13, 17];
     const extended = longFingerMcps.map((mcp, index) =>
       isFingerExtended(landmarks, mcp, index)
@@ -72,17 +80,26 @@
       distance(landmarks[3], landmarks[5]) * 1.04;
     const extendedLongCount = extended.filter(Boolean).length;
     const extendedCount = extendedLongCount + (thumbExtended ? 1 : 0);
-    const openPalmCore = extended[1] && extended[2] && extendedLongCount >= 3;
+
+    const fingerTips = [8, 12, 16, 20];
+    const averageTipDistance =
+      fingerTips.reduce(
+        (sum, index) => sum + distance(wrist, landmarks[index]),
+        0
+      ) / fingerTips.length;
+    const extensionRatio = averageTipDistance / handSize;
+    const pinchRatio = distance(landmarks[4], landmarks[8]) / handSize;
+
     const palm = {
       x:
-        (landmarks[0].x +
+        (wrist.x +
           landmarks[5].x +
           landmarks[9].x +
           landmarks[13].x +
           landmarks[17].x) /
         5,
       y:
-        (landmarks[0].y +
+        (wrist.y +
           landmarks[5].y +
           landmarks[9].y +
           landmarks[13].y +
@@ -90,11 +107,27 @@
         5,
     };
 
+    const isFist = extensionRatio < 0.95 || extendedLongCount <= 2;
+    const isPinching = !isFist && pinchRatio < 0.42;
+    const openPalmCore =
+      extended[1] &&
+      extended[2] &&
+      extendedLongCount >= 3 &&
+      extensionRatio > 1.25 &&
+      !isPinching;
+    const handVectorX = middleMcp.x - wrist.x;
+    const handVectorY = wrist.y - middleMcp.y;
+    const palmAngle = Math.atan2(handVectorX, handVectorY);
+
     return {
       isOpen: openPalmCore,
-      isFist: extendedLongCount <= 2,
+      isFist: !isPinching && isFist,
+      isPinching,
       extendedCount,
       extendedLongCount,
+      pinchRatio,
+      extensionRatio,
+      palmAngle,
       palm,
     };
   }
@@ -102,17 +135,23 @@
   class GestureEngine {
     constructor({
       stableFrames = 1,
+      pinchStableFrames = 2,
       fistHoldMs = 760,
       cooldownMs = 900,
     } = {}) {
       this.stableFrames = stableFrames;
+      this.pinchStableFrames = pinchStableFrames;
       this.fistHoldMs = fistHoldMs;
       this.cooldownMs = cooldownMs;
       this.fistSince = null;
       this.openFrames = 0;
       this.fistFrames = 0;
+      this.pinchFrames = 0;
+      this.pinchActive = false;
       this.expanded = false;
       this.lastCollapseAt = -Infinity;
+      this.lastMotionAt = null;
+      this.lastPalm = null;
     }
 
     setExpanded(value) {
@@ -121,24 +160,83 @@
       this.fistFrames = 0;
     }
 
+    resetMotion() {
+      this.lastMotionAt = null;
+      this.lastPalm = null;
+    }
+
     update(landmarks, now) {
       if (!landmarks) {
+        const wasPinching = this.pinchActive;
         this.fistSince = null;
         this.openFrames = 0;
         this.fistFrames = 0;
-        return { type: "none", handPresent: false, pose: null };
+        this.pinchFrames = 0;
+        this.pinchActive = false;
+        this.resetMotion();
+
+        if (wasPinching) {
+          return {
+            type: "pinchEnd",
+            handPresent: false,
+            pose: null,
+            motion: { x: 0.5, y: 0.5, angle: 0, speed: 0, dx: 0, dy: 0 },
+          };
+        }
+
+        return {
+          type: "none",
+          handPresent: false,
+          pose: null,
+          motion: { x: 0.5, y: 0.5, angle: 0, speed: 0, dx: 0, dy: 0 },
+        };
       }
 
       const pose = classifyHand(landmarks);
+      const dt = this.lastMotionAt === null ? 0 : Math.max(now - this.lastMotionAt, 1);
+      const dx = this.lastPalm ? pose.palm.x - this.lastPalm.x : 0;
+      const dy = this.lastPalm ? pose.palm.y - this.lastPalm.y : 0;
+      const motion = {
+        x: pose.palm.x,
+        y: pose.palm.y,
+        angle: pose.palmAngle,
+        dx: dt ? dx / dt * 1000 : 0,
+        dy: dt ? dy / dt * 1000 : 0,
+        speed: dt ? Math.hypot(dx, dy) / dt * 1000 : 0,
+      };
+      this.lastMotionAt = now;
+      this.lastPalm = { x: pose.palm.x, y: pose.palm.y };
+
       this.openFrames = pose.isOpen ? this.openFrames + 1 : 0;
       this.fistFrames = pose.isFist ? this.fistFrames + 1 : 0;
+      this.pinchFrames = pose.isPinching ? this.pinchFrames + 1 : 0;
       pose.stableOpen = this.openFrames >= this.stableFrames;
       pose.stableFist = this.fistFrames >= this.stableFrames;
+      pose.stablePinch = this.pinchFrames >= this.pinchStableFrames;
+
+      if (pose.stablePinch && !this.pinchActive) {
+        this.pinchActive = true;
+        this.fistSince = null;
+        this.openFrames = 0;
+        return { type: "pinchStart", handPresent: true, pose, motion };
+      }
+
+      if (this.pinchActive && !pose.isPinching) {
+        this.pinchActive = false;
+        this.pinchFrames = 0;
+        this.openFrames = 0;
+        this.fistSince = null;
+        return { type: "pinchEnd", handPresent: true, pose, motion };
+      }
+
+      if (this.pinchActive) {
+        return { type: "presence", handPresent: true, pose, motion };
+      }
 
       if (!this.expanded && pose.stableOpen) {
         this.expanded = true;
         this.fistSince = null;
-        return { type: "spread", handPresent: true, pose };
+        return { type: "spread", handPresent: true, pose, motion };
       }
 
       if (this.expanded && pose.stableFist) {
@@ -150,7 +248,7 @@
           this.lastCollapseAt = now;
           this.fistSince = null;
           this.fistFrames = 0;
-          return { type: "collapse", handPresent: true, pose };
+          return { type: "collapse", handPresent: true, pose, motion };
         }
       } else if (pose.isOpen) {
         this.fistSince = null;
@@ -160,10 +258,9 @@
         this.fistSince = null;
       }
 
-      return { type: "presence", handPresent: true, pose };
+      return { type: "presence", handPresent: true, pose, motion };
     }
   }
-
   function cameraPreferenceScore(label) {
     const normalized = String(label || "").toLowerCase();
     let score = 0;
@@ -288,3 +385,4 @@
     shouldRetainHandPresence,
   };
 });
+
