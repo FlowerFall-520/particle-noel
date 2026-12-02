@@ -493,7 +493,7 @@
           minTrackingConfidence: 0.35,
         });
 
-      const createDetectorWithTimeout = async (delegate, timeoutMs = 6500) => {
+      const createDetectorWithTimeout = async (delegate, timeoutMs = 45000) => {
         let timeoutId;
         try {
           return await Promise.race([
@@ -512,12 +512,12 @@
       let detector;
       let activeDelegate = preferredDelegate;
       try {
-        detector = await createDetectorWithTimeout(preferredDelegate);
+        detector = await createDetectorWithTimeout(preferredDelegate, preferredDelegate === "GPU" ? 18000 : 45000);
       } catch (error) {
         if (preferredDelegate !== "GPU") throw error;
         console.warn("GPU delegate unavailable, falling back to CPU.");
         activeDelegate = "CPU";
-        detector = await createDetectorWithTimeout("CPU");
+        detector = await createDetectorWithTimeout("CPU", 45000);
       }
 
       state.detectorDelegate = activeDelegate;
@@ -1063,6 +1063,7 @@
     getDebugState,
   };
 })();
+
 
 
 
